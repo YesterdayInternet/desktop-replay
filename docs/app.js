@@ -830,40 +830,62 @@ function updateAtmosphere(ms, view, ix) {
   }
 
   const cursor = $('cursor')
-  if ((!playing && !forceCursor) || !row || !chatPane) {
+  if ((!playing && !forceCursor) || !chatPane) {
     cursor.hidden = true
     return
   }
   const cRect = chatPane.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : chatPane
   const bRect = bookPane?.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : bookPane
-  let cx = cRect.x + 220
-  let cy = cRect.y + 190
+  const draftPos = { x: cRect.x + 148, y: cRect.y + cRect.h - 78 }
+  const sendPos = { x: cRect.x + cRect.w - 46, y: cRect.y + cRect.h - 18 }
+  const postPos = bRect
+    ? { x: bRect.x + bRect.w * 0.52, y: bRect.y + bRect.h * 0.48 }
+    : draftPos
+  const ease = (p) => {
+    const t = Math.max(0, Math.min(1, p))
+    return t * t * (3 - 2 * t)
+  }
+  const lerp = (a, b, p) => {
+    const e = ease(p)
+    return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e }
+  }
+  const endPosOf = (r) =>
+    !r ? draftPos : r.kind === 'send' ? sendPos : r.kind === 'post' ? postPos : draftPos
+
+  const ownRows = film.rows.filter((r) => r.actor === seat)
+  let pos = draftPos
   let clicking = false
-  if (row.actor === seat) {
-    if (row.kind === 'post' && bRect) {
-      cx = bRect.x + bRect.w * 0.52
-      cy = bRect.y + bRect.h * 0.48
-      clicking = Math.abs(ms - row.end) < 150
+  let lastIdx = -1
+  for (let i = 0; i < ownRows.length; i++) {
+    if (ownRows[i].start <= ms) lastIdx = i
+    else break
+  }
+  if (lastIdx >= 0) {
+    const cur = ownRows[lastIdx]
+    const beforePos = endPosOf(lastIdx > 0 ? ownRows[lastIdx - 1] : null)
+    if (ms > cur.end) {
+      // Other person's turn or pause: cursor stays calmly where this user last left it.
+      pos = endPosOf(cur)
+    } else if (cur.kind === 'post') {
+      pos = lerp(beforePos, postPos, (ms - cur.start) / 350)
+      clicking = cur.end - ms < 120
+    } else if (cur.kind === 'erase') {
+      pos = lerp(beforePos, draftPos, (ms - cur.start) / 350)
     } else {
-      const draftX = cRect.x + 148
-      const draftY = cRect.y + cRect.h - 78
-      const sendX = cRect.x + cRect.w - 46
-      const sendY = cRect.y + cRect.h - 18
-      if (row.kind === 'send' && ms > row.peak && row.end > row.peak) {
-        const p = Math.max(0, Math.min(1, (ms - row.peak) / Math.max(120, row.end - row.peak)))
-        const ease = p * p * (3 - 2 * p)
-        cx = draftX + (sendX - draftX) * ease
-        cy = draftY + (sendY - draftY) * ease
-        clicking = row.end - ms < 140
+      const glideDur = Math.min(420, Math.max(160, cur.end - cur.peak))
+      const glideStart = cur.end - glideDur
+      if (ms < glideStart) {
+        const settleDur = Math.max(120, Math.min(350, glideStart - cur.start))
+        pos = lerp(beforePos, draftPos, (ms - cur.start) / settleDur)
       } else {
-        cx = draftX
-        cy = draftY
+        pos = lerp(draftPos, sendPos, (ms - glideStart) / glideDur)
+        clicking = cur.end - ms < 120
       }
     }
   }
   cursor.hidden = false
   cursor.classList.toggle('clicking', clicking)
-  cursor.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(cy) + 'px)'
+  cursor.style.transform = 'translate(' + Math.round(pos.x) + 'px,' + Math.round(pos.y) + 'px)'
 }
 
 // Classic XP yellow tray notification balloon
