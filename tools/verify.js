@@ -1,0 +1,279 @@
+// Zero-dependency automated visual, cursor-continuity & runtime regression checker.
+// Usage: node tools/verify.js
+'use strict'
+const fs = require('node:fs')
+const http = require('node:http')
+const os = require('node:os')
+const path = require('node:path')
+const { spawn } = require('node:child_process')
+
+const ROOT = path.resolve(__dirname, '..')
+const DOCS = path.join(ROOT, 'docs')
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+}
+
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter(Boolean)
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p
+  }
+  throw new Error('未找到本地 Chrome / Chromium，请设置 CHROME_PATH')
+}
+
+function startStaticServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const reqPath = (req.url || '/').split('?')[0]
+      if (reqPath === '/favicon.ico') {
+        res.writeHead(204)
+        res.end()
+        return
+      }
+      const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '')
+      const full = path.resolve(DOCS, rel)
+      if (!full.startsWith(DOCS) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+        res.writeHead(404)
+        res.end('Not found')
+        return
+      }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream' })
+      fs.createReadStream(full).pipe(res)
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      resolve({ server, url: `http://127.0.0.1:${port}/` })
+    })
+  })
+}
+
+async function launchCdp(chromePath) {
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-verify-'))
+  const proc = spawn(
+    chromePath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profileDir}`,
+      '--window-size=1280,900',
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  )
+  const wsUrl = await new Promise((resolve, reject) => {
+    let stderr = ''
+    const timer = setTimeout(() => reject(new Error('Chrome CDP 启动超时')), 15000)
+    proc.stderr.on('data', (chunk) => {
+      stderr += chunk.toString()
+      const m = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/)
+      if (m) {
+        clearTimeout(timer)
+        resolve(m[1])
+      }
+    })
+    proc.on('exit', (code) => {
+      clearTimeout(timer)
+      reject(new Error(`Chrome 提前退出 (${code})`))
+    })
+  })
+  const port = new URL(wsUrl).port
+  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+  const page = pages.find((p) => p.type === 'page') || pages[0]
+  const ws = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((res, rej) => {
+    ws.addEventListener('open', res, { once: true })
+    ws.addEventListener('error', rej, { once: true })
+  })
+  let seq = 0
+  const pending = new Map()
+  const runtimeErrors = []
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(ev.data)
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id)
+      pending.delete(msg.id)
+      if (msg.error) reject(new Error(msg.error.message))
+      else resolve(msg.result)
+    } else if (msg.method === 'Runtime.exceptionThrown') {
+      runtimeErrors.push(msg.params?.exceptionDetails?.text || 'Uncaught exception')
+    } else if (msg.method === 'Log.entryAdded' && msg.params?.entry?.level === 'error') {
+      runtimeErrors.push(msg.params.entry.text || 'Console error')
+    }
+  })
+  function send(method, params = {}) {
+    const id = ++seq
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject })
+      ws.send(JSON.stringify({ id, method, params }))
+    })
+  }
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Log.enable')
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  async function evalJs(expression) {
+    const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'JS eval error')
+    }
+    return res.result?.value
+  }
+  async function close() {
+    try { ws.close() } catch {}
+    try { proc.kill('SIGTERM') } catch {}
+    try { fs.rmSync(profileDir, { recursive: true, force: true }) } catch {}
+  }
+  return { send, evalJs, close, runtimeErrors }
+}
+
+async function waitLoad(cdp, url) {
+  await cdp.send('Page.navigate', { url })
+  for (let i = 0; i < 60; i++) {
+    if (await cdp.evalJs('Boolean(window.__desktopReplay)')) return
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  throw new Error('页面加载超时')
+}
+
+async function main() {
+  const failures = []
+  const assert = (cond, msg) => {
+    if (!cond) failures.push(msg)
+  }
+
+  // 1. Check WebP preview size budgets
+  const previews = ['preview.webp', 'preview-skins.webp', 'preview-demo.webp']
+  for (const name of previews) {
+    const full = path.join(ROOT, name)
+    if (!fs.existsSync(full)) {
+      failures.push(`缺少预览图：${name}`)
+    } else {
+      const kb = Math.round(fs.statSync(full).size / 1024)
+      assert(kb > 10 && kb <= 700, `${name} 体积异常：${kb} KB (期望 10~700 KB)`)
+      console.log(`  [asset] ${name}: ${kb} KB`)
+    }
+  }
+
+  const chromePath = findChrome()
+  const { server, url } = await startStaticServer()
+  const cdp = await launchCdp(chromePath)
+  try {
+    // 2. Cursor continuity & theme/preset smoke checks
+    for (const demo of ['summer', 'folklore']) {
+      await waitLoad(cdp, `${url}?demo=${demo}&theme=xp-luna&crt=0&focus=1`)
+      for (const theme of ['xp-luna', 'xp-olive', 'classic-2000']) {
+        await cdp.evalJs(`window.__desktopReplay.applyTheme(${JSON.stringify(theme)})`)
+      }
+      await cdp.evalJs(`window.__desktopReplay.applyTheme('xp-luna')`)
+
+      for (const seat of [0, 1]) {
+        const res = await cdp.evalJs(`(() => {
+          const api = window.__desktopReplay;
+          api.setSeat(${seat});
+          api.setCursorVisible(true);
+          const dur = api.duration();
+          let prev = null;
+          let maxJump = 0;
+          let maxJumpAt = 0;
+          for (let t = 0; t <= dur; t += 50) {
+            api.seek(t);
+            const pos = api.getCursorPos();
+            if (prev && pos.visible && prev.visible) {
+              const d = Math.hypot(pos.x - prev.x, pos.y - prev.y);
+              if (d > maxJump) { maxJump = d; maxJumpAt = t; }
+            }
+            prev = pos;
+          }
+          return { dur, maxJump: Math.round(maxJump), maxJumpAt };
+        })()`)
+        console.log(`  [cursor] ${demo} seat=${seat}: maxJump=${res.maxJump}px/50ms @ ${res.maxJumpAt}ms (dur=${res.dur}ms)`)
+        assert(
+          res.maxJump <= 95,
+          `光标跳变过大 (${demo} seat=${seat}): ${res.maxJump}px/50ms @ ${res.maxJumpAt}ms > 95px`,
+        )
+      }
+    }
+
+    // 3. Folklore multi-action & interactive UI checks
+    await waitLoad(cdp, `${url}?demo=folklore&theme=xp-luna&crt=0`)
+    const checks = await cdp.evalJs(`(() => {
+      const api = window.__desktopReplay;
+      const rows = api.rows();
+      const statusRows = rows.filter((r) => r.kind === 'status');
+      const offlineRow = statusRows[0];
+      const onlineRow = statusRows[1];
+      const bubbleRow = rows.find((r) => r.kind === 'bubble');
+      api.setSeat(0);
+      api.seek(offlineRow.end + 100);
+      const isGray = document.getElementById('portrait').classList.contains('offline-avatar');
+      api.seek(onlineRow.end + 100);
+      const isBack = !document.getElementById('portrait').classList.contains('offline-avatar');
+      api.seek(bubbleRow.end + 50);
+      const bubbleVisible = !document.getElementById('sysBubble').hidden;
+
+      document.getElementById('openPackBuilder').click();
+      const builderOpen = document.getElementById('packBuilder').open;
+      document.getElementById('pbCancel').click();
+
+      api.openPane('files');
+      const filesHasContent = document.getElementById('folderlist').children.length > 0;
+
+      // Check visible panes inside 1024x738
+      const overflow = [];
+      for (const el of document.querySelectorAll('#desktop .pane:not([hidden])')) {
+        const x = parseFloat(el.style.left) || 0;
+        const y = parseFloat(el.style.top) || 0;
+        const w = parseFloat(el.style.width) || el.offsetWidth;
+        const h = parseFloat(el.style.height) || el.offsetHeight;
+        if (x < -8 || y < -8 || x + w > 1032 || y + h > 746) {
+          overflow.push(el.id + ':' + [x, y, w, h].join(','));
+        }
+      }
+      return { isGray, isBack, bubbleVisible, builderOpen, filesHasContent, overflow };
+    })()`)
+    assert(checks.isGray, 'Folklore 离线状态未触发头像变灰 (.offline-avatar)')
+    assert(checks.isBack, 'Folklore 上线状态未恢复头像色彩')
+    assert(checks.bubbleVisible, 'Folklore bubble 动作未触发托盘气泡显示')
+    assert(checks.builderOpen, '#openPackBuilder 未正常打开皮肤制作弹窗')
+    assert(checks.filesHasContent, '交互式文件浏览器 (#files) 内容为空')
+    assert(checks.overflow.length === 0, '存在越界窗口: ' + checks.overflow.join('; '))
+    assert(cdp.runtimeErrors.length === 0, '页面存在运行时错误: ' + cdp.runtimeErrors.join('; '))
+    console.log('  [ui] status/bubble/packBuilder/explorer/bounds/errors: ALL OK')
+  } finally {
+    await cdp.close()
+    server.close()
+  }
+
+  if (failures.length > 0) {
+    console.error('\nVerification FAILED:')
+    for (const f of failures) console.error('  ✗', f)
+    process.exit(1)
+  }
+  console.log('\nVerification PASSED ✓')
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

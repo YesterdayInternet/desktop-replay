@@ -23,7 +23,14 @@ let audio,
   panes,
   seen = '',
   current = -1
-const kinds = { send: '发送', erase: '打完删掉', post: '留言' }
+const kinds = {
+  send: '发送',
+  erase: '打完删掉',
+  post: '留言',
+  shake: '窗口抖动',
+  bubble: '托盘气泡',
+  status: '在线状态',
+}
 const seconds = (t) => (t / 1000).toFixed(1) + 's'
 const time = (t) =>
   '21:' +
@@ -83,33 +90,78 @@ const shortcuts = [
   ['text', '新建 文本文档'],
   ['folder', '下载的文件'],
 ]
-function openFolder(name) {
+function openFolder(name, show = true) {
   $('folder').textContent = name
   const area = $('folderlist')
   area.replaceChildren()
+  if (name !== '我的电脑') {
+    const bar = element('div', '', 'exp-bar')
+    const back = element('button', '← 返回我的电脑')
+    back.onclick = () => openFolder('我的电脑')
+    bar.append(back, element('span', '位置：我的电脑 \\ ' + name))
+    area.append(bar)
+  }
   if (name === '我的电脑') {
     for (const [icon, label] of [
       ['drive', '本地磁盘 (C:)'],
       ['drive', '本地磁盘 (D:)'],
       ['cd', '光盘驱动器 (E:)'],
       ['docs', '我的文档'],
+      ['pictures', '毕业照片'],
+      ['folder', '下载的文件'],
     ]) {
       const b = element('button', label)
       b.prepend(glyph(icon, 32))
       b.onclick = () => openFolder(label)
       area.append(b)
     }
-  } else if (name === '宽带连接') area.textContent = '宽带连接　已连接　　速度 100.0 Mbps（模拟）'
-  else if (name === '网上邻居')
-    area.textContent = scene.people.join(' 的电脑　　　　　') + ' 的电脑'
-  else if (name === '新建 文本文档') area.textContent = '最后一页，拿铅笔涂一下。'
-  else if (name === '我的文档' || name.startsWith('本地磁盘')) {
+  } else if (name === '宽带连接') {
+    area.append(element('div', '宽带连接　已连接　　速度 100.0 Mbps（模拟）', 'exp-note'))
+  } else if (name === '网上邻居') {
+    area.append(
+      element('div', scene.people.join(' 的电脑　　　　　') + ' 的电脑', 'exp-note'),
+    )
+  } else if (name === '新建 文本文档') {
+    area.append(
+      element(
+        'div',
+        '2008-06-28 备忘：\n\n1. 毕业照底片存放在「毕业照片」文件夹。\n2. 最后一页，拿铅笔涂一下。\n3. 遇到乱码别慌，用桌面的「千禧转码器」试试 GBK 还原。',
+        'exp-note',
+      ),
+    )
+  } else if (name === '毕业照片') {
+    const card = element('div', '', 'exp-photo')
+    card.append(
+      portrait(false),
+      element(
+        'div',
+        'IMG_20080628_1845.JPG\n拍摄时间：2008年6月28日 傍晚\n分辨率：1024 × 768（本地布景底片）',
+        'exp-note',
+      ),
+    )
+    area.append(card)
+  } else if (name === '下载的文件') {
+    for (const [icon, label, detail] of [
+      ['folder', '0628_backup.zip', '提示：压缩包已加密或文件头损坏，无法解压（需要正确密码）。'],
+      ['text', 'readme_2008.txt', '如果聊天窗突然抖动或者头像变灰，记得先保存记录。'],
+    ]) {
+      const b = element('button', label)
+      b.prepend(glyph(icon, 32))
+      b.onclick = () => {
+        area.querySelector('.exp-note')?.remove()
+        area.append(element('div', label + '\n\n' + detail, 'exp-note'))
+      }
+      area.append(b)
+    }
+  } else if (name === '我的文档' || name.startsWith('本地磁盘')) {
     const b = element('button', '同学录')
     b.prepend(glyph('pad', 32))
     b.onclick = () => action('book', 'open')
     area.append(b)
-  } else area.textContent = '此文件夹为空。'
-  action('files', 'open')
+  } else {
+    area.append(element('div', '此文件夹为空。', 'exp-note'))
+  }
+  if (show) action('files', 'open')
 }
 for (const [icon, name, target] of shortcuts) {
   const b = element('button', ''),
@@ -339,7 +391,10 @@ function paint(ms) {
     for (const e of view.entries) {
       const header = scene.people[e.actor] + '  2008-6-28 ' + time(e.at)
       if (e.kind === 'post') posts.append(element('strong', header), element('p', e.text))
-      else
+      else if (e.kind === 'shake') {
+        const who = e.actor === seat ? '你' : scene.people[e.actor]
+        history.append(element('div', '⚡ ' + who + ' ' + e.text, 'sysline'))
+      } else
         history.append(
           element('span', header, e.actor === seat ? 'mine' : 'them'),
           element('p', e.text),
@@ -353,13 +408,36 @@ function paint(ms) {
     $('draft').textContent = view.draft
     $('draft').scrollTop = $('draft').scrollHeight
   }
+  // Apply deterministic online/offline avatar state & chat window shake
+  const peerOffline = view.status?.[1 - seat] === 'offline'
+  for (const id of ['portrait', 'look', 'tiny']) {
+    $(id)?.classList.toggle('offline-avatar', peerOffline)
+  }
+  const chatNode = $('chat')
+  if (view.shakeAt !== null && view.shakeAt !== undefined) {
+    const dt = at - view.shakeAt
+    const damp = Math.max(0, 1 - dt / 520)
+    const dx = Math.round(Math.sin(dt * 0.08) * 6 * damp)
+    const dy = Math.round(Math.cos(dt * 0.11) * 4 * damp)
+    chatNode.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'
+  } else {
+    chatNode.style.transform = ''
+  }
+  if (view.bubble) {
+    $('bubbleTitle').textContent = scene.people[view.bubble.actor] + ' · 系统提示'
+    $('bubbleBody').textContent = view.bubble.text
+    $('sysBubble').hidden = false
+  } else if (!manualBubble) {
+    $('sysBubble').hidden = true
+  }
   $('clock').textContent = time(at).slice(0, 5)
   $('position').textContent = seconds(at)
   $('seek').value = at
   const ix = film.rows.findLastIndex((r) => r.start <= at)
   if (ix !== current) {
     current = ix
-    if (playing) action(film.rows[ix].kind === 'post' ? 'book' : 'chat', 'open')
+    if (playing && ['send', 'erase', 'post', 'shake'].includes(film.rows[ix].kind))
+      action(film.rows[ix].kind === 'post' ? 'book' : 'chat', 'open')
     const list = $('lines')
     Array.from(list.children).forEach((row, i) => row.classList.toggle('active', i === ix))
     const active = list.children[ix]
@@ -395,13 +473,19 @@ function playCue(kind) {
           [784, 0, 0.08],
           [1046, 0.09, 0.14],
         ]
-      : kind === 'post'
-        ? [[620, 0, 0.16]]
-        : [[480, 0, 0.11]]
+      : kind === 'shake'
+        ? [
+            [180, 0, 0.06],
+            [140, 0.07, 0.06],
+            [190, 0.14, 0.08],
+          ]
+        : kind === 'post'
+          ? [[620, 0, 0.16]]
+          : [[480, 0, 0.11]]
   for (const [freq, offset, dur] of notes) {
     const tone = audio.createOscillator(),
       gain = audio.createGain()
-    tone.type = kind === 'receive' ? 'triangle' : 'sine'
+    tone.type = kind === 'receive' || kind === 'shake' ? 'triangle' : 'sine'
     tone.frequency.value = freq
     gain.gain.setValueAtTime(0.055, start + offset)
     gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + dur)
@@ -423,8 +507,21 @@ function play() {
   function tick(now) {
     const t = now - lastFrame
     for (const r of film.rows) {
-      if ((r.kind === 'send' || r.kind === 'post') && r.end > at && r.end <= Math.round(t)) {
-        if (sound) playCue(r.kind === 'post' ? 'post' : r.actor === seat ? 'send' : 'receive')
+      if (
+        (r.kind === 'send' || r.kind === 'post' || r.kind === 'shake') &&
+        r.end > at &&
+        r.end <= Math.round(t)
+      ) {
+        if (sound)
+          playCue(
+            r.kind === 'shake'
+              ? 'shake'
+              : r.kind === 'post'
+                ? 'post'
+                : r.actor === seat
+                  ? 'send'
+                  : 'receive',
+          )
         if (r.kind === 'send' && r.actor !== seat) {
           const chatPane = panes?.[seat]?.find((p) => p.id === 'chat')
           if (chatPane && chatPane.status !== 'visible') {
@@ -852,7 +949,9 @@ function updateAtmosphere(ms, view, ix) {
   const endPosOf = (r) =>
     !r ? draftPos : r.kind === 'send' ? sendPos : r.kind === 'post' ? postPos : draftPos
 
-  const ownRows = film.rows.filter((r) => r.actor === seat)
+  const ownRows = film.rows.filter(
+    (r) => r.actor === seat && ['send', 'erase', 'post'].includes(r.kind),
+  )
   let pos = draftPos
   let clicking = false
   let lastIdx = -1
@@ -885,24 +984,31 @@ function updateAtmosphere(ms, view, ix) {
   }
   cursor.hidden = false
   cursor.classList.toggle('clicking', clicking)
-  cursor.style.transform = 'translate(' + Math.round(pos.x) + 'px,' + Math.round(pos.y) + 'px)'
+  lastCursorPos = { x: Math.round(pos.x), y: Math.round(pos.y), visible: true }
+  cursor.style.transform = 'translate(' + lastCursorPos.x + 'px,' + lastCursorPos.y + 'px)'
 }
+
+let lastCursorPos = { x: 0, y: 0, visible: false }
 
 // Classic XP yellow tray notification balloon
 let bubbleTimer = null
+let manualBubble = false
 function showBubble(title, body, durationMs = 4200) {
+  manualBubble = true
   $('bubbleTitle').textContent = title
   $('bubbleBody').textContent = body
   $('sysBubble').hidden = false
   clearTimeout(bubbleTimer)
   if (durationMs > 0) {
     bubbleTimer = setTimeout(() => {
+      manualBubble = false
       $('sysBubble').hidden = true
     }, durationMs)
   }
 }
 $('bubbleClose').onclick = () => {
   clearTimeout(bubbleTimer)
+  manualBubble = false
   $('sysBubble').hidden = true
 }
 
@@ -1073,13 +1179,87 @@ function loadPreset(id, skipConfirm = false) {
   scene = clear(id)
   edited = false
   layout()
-  refresh(id === 'folklore' ? 5 : 4)
+  refresh(id === 'folklore' ? 7 : 4)
   if (id === 'folklore' && !skipConfirm) {
     setCrt(true)
-    notify('已切换《深夜乱码 · 2008》：可把聊天里的乱码复制进「千禧转码器」解开！')
+    notify('已切换《深夜乱码 · 2008》：含窗口抖动、头像变灰与系统气泡，可把乱码复制进「千禧转码器」解开！')
   }
 }
 $('preset').onchange = (e) => loadPreset(e.target.value)
+
+// Pure-browser .yipack visual pack builder (zero server upload)
+function readFileAsDataUrl(file, maxBytes) {
+  if (!file) return Promise.resolve('')
+  if (file.size > maxBytes) {
+    return Promise.reject(Error(file.name + ' 超过单文件体积上限'))
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(Error('读取文件失败：' + file.name))
+    reader.readAsDataURL(file)
+  })
+}
+
+async function buildPackFromForm() {
+  const fd = new FormData($('pbForm'))
+  const base = String(fd.get('base') || 'xp-luna')
+  const pack = YiPack.createTemplate(base)
+  pack.name = String(fd.get('name') || '我的 2008 桌面').trim().slice(0, 32) || '我的 2008 桌面'
+  pack.id =
+    String(fd.get('id') || 'my-2008-pack')
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]/g, '-')
+      .slice(0, 48) || 'my-2008-pack'
+
+  const [wallpaper, seat0, seat1, receive, font] = await Promise.all([
+    readFileAsDataUrl($('pbWallpaper').files[0], 3 * 1024 * 1024),
+    readFileAsDataUrl($('pbSeat0').files[0], 1024 * 1024),
+    readFileAsDataUrl($('pbSeat1').files[0], 1024 * 1024),
+    readFileAsDataUrl($('pbReceive').files[0], 1024 * 1024),
+    readFileAsDataUrl($('pbFont').files[0], 2 * 1024 * 1024),
+  ])
+  if (wallpaper) pack.wallpaper = wallpaper
+  if (seat0 || seat1) pack.avatars = [seat0 || '', seat1 || '']
+  if (receive) pack.sounds = { receive }
+  if (font) pack.font = font
+  YiPack.resolve(pack)
+  return pack
+}
+
+$('openPackBuilder').onclick = () => {
+  $('pbStatus').textContent = ''
+  $('packBuilder').showModal()
+}
+$('pbCancel').onclick = () => $('packBuilder').close()
+$('pbPreview').onclick = async () => {
+  try {
+    const pack = await buildPackFromForm()
+    applyTheme(pack)
+    $('pbStatus').textContent = '已在当前桌面应用预览（纯本地，未上传）。'
+    notify('已预览本地皮肤包：' + pack.name)
+  } catch (err) {
+    $('pbStatus').textContent = err.message
+  }
+}
+$('pbForm').onsubmit = async (e) => {
+  e.preventDefault()
+  try {
+    const pack = await buildPackFromForm()
+    applyTheme(pack)
+    const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = pack.id + '.yipack'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+    $('pbStatus').textContent = '已生成并下载 ' + pack.id + '.yipack（' + Math.round(blob.size / 1024) + ' KiB）。'
+    notify('已导出本地皮肤包：' + pack.id + '.yipack')
+  } catch (err) {
+    $('pbStatus').textContent = err.message
+  }
+}
 
 function runTranscode(mode) {
   const src = $('transIn').value
@@ -1119,6 +1299,8 @@ $('transCopy').onclick = async () => {
 
 window.__desktopReplay = {
   duration: () => film.duration,
+  rows: () => film.rows.map((r) => ({ ...r })),
+  getCursorPos: () => ({ ...lastCursorPos }),
   seek: (ms) => paint(ms),
   setSeat: (id) => setSeat(id ? 1 : 0),
   applyTheme: (id) => applyTheme(id),
@@ -1147,6 +1329,7 @@ window.__desktopReplay = {
 }
 
 layout()
+openFolder('我的电脑', false)
 const qp = new URLSearchParams(location.search)
 const initDemo = qp.get('demo')
 if (initDemo && Object.hasOwn(ExampleScenes, initDemo)) {

@@ -34,17 +34,18 @@ const DesktopReplay = (() => {
     const events = [],
       rows = []
     let at = 0
+    const ALLOWED_KINDS = ['send', 'erase', 'post', 'shake', 'bubble', 'status']
     for (const line of input.lines) {
       fields(line, 'actor|hold|kind|text')
       const { actor, kind, hold } = line
-      if (![0, 1].includes(actor) || !['send', 'erase', 'post'].includes(kind))
+      if (![0, 1].includes(actor) || !ALLOWED_KINDS.includes(kind))
         fail('未知角色或动作')
       if (!Number.isInteger(hold) || hold < 0 || hold > 5000) fail('停顿范围为 0–5000 毫秒')
       const body = text(line.text, 60)
       const start = at
       let draft = ''
       const chars = Array.from(body)
-      if (kind !== 'post') {
+      if (kind === 'send' || kind === 'erase') {
         for (const char of chars) {
           at += 110
           draft += char
@@ -64,21 +65,41 @@ const DesktopReplay = (() => {
       at += 550
     }
     const duration = at + 1000
+    function parseStatus(s) {
+      const lower = s.toLowerCase()
+      if (lower.includes('offline') || s.includes('离线') || s.includes('灰')) return 'offline'
+      if (lower.includes('away') || s.includes('离开')) return 'away'
+      return 'online'
+    }
     function seek(seat, ms) {
       if (![0, 1].includes(seat) || !Number.isSafeInteger(ms) || ms < 0 || ms > duration)
         fail('视角或时间越界')
       const drafts = ['', ''],
-        entries = []
+        entries = [],
+        status = ['online', 'online']
+      let shakeAt = null,
+        bubble = null
       for (const e of events) {
         if (e.at > ms) break
         if (e.kind === 'draft') {
           drafts[e.actor] = e.text
           continue
         }
+        if (e.kind === 'status') {
+          status[e.actor] = parseStatus(e.text)
+          continue
+        }
+        if (e.kind === 'bubble') {
+          if (ms - e.at < 4200) bubble = { actor: e.actor, text: e.text, at: e.at }
+          continue
+        }
+        if (e.kind === 'shake') {
+          if (ms - e.at < 520) shakeAt = e.at
+        }
         entries.push({ ...e })
         if (e.kind === 'send') drafts[e.actor] = ''
       }
-      return { draft: drafts[seat], entries }
+      return { draft: drafts[seat], entries, status, shakeAt, bubble }
     }
     return { duration, rows, seek }
   }

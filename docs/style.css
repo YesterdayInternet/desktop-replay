@@ -1892,5 +1892,90 @@ body.focus .layout {
   font-family: "YiLocalGrid12", Tahoma, "SimSun", "NSimSun", "Songti SC", serif;
 }
 
+/* Offline / grayed-out avatar & system chat notice (shake) */
+.offline-avatar {
+  filter: grayscale(1) contrast(0.92) brightness(0.95);
+  opacity: 0.72;
+}
+.history .sysline {
+  margin: 5px 0;
+  padding: 2px 8px;
+  color: #7a4b14;
+  background: #fff9e6;
+  border-left: 2px solid #e0a63b;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* Enhanced Explorer view inside #files */
+.exp-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--yi-pane-bg);
+  border-bottom: 1px solid #aca899;
+  font-size: 12px;
+}
+#desktop .exp-bar button {
+  padding: 2px 8px;
+  border: 1px solid #9c9788;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff, #e3e0d3);
+  color: #111;
+}
+.exp-note {
+  white-space: pre-wrap;
+  padding: 12px 14px;
+  background: #fffef6;
+  border: 1px solid #d5d0b8;
+  font: 13px / 1.7 "SimSun", "Songti SC", serif;
+  color: #222;
+}
+.exp-photo {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px;
+  background: #f5f7fa;
+  border: 1px solid #c5d4e6;
+}
+.exp-photo canvas {
+  width: 140px;
+  height: 140px;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+/* Browser-local .yipack Visual Pack Builder dialog */
+#packBuilder {
+  width: min(94vw, 520px);
+}
+#packBuilder p.hint {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.pb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+.pb-grid label {
+  margin: 0;
+  font-size: 13px;
+}
+.pb-grid input[type="file"] {
+  padding: 5px;
+  font-size: 12px;
+}
+#pbStatus {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--mint);
+}
+
+
 
 

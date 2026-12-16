@@ -72,3 +72,26 @@ test('导出的文本可以原样再演，包含空白和非 BMP 字符', () => 
   assert.equal(film.seek(0, t).draft, '')
   assert.equal(film.seek(1, film.duration).draft, '')
 })
+test('支持窗口抖动、托盘气泡与在线状态变灰的确定性回放', () => {
+  const s = {
+    version: 1,
+    title: '多动作测试',
+    people: ['林舟', '陈默'],
+    lines: [
+      { actor: 1, kind: 'shake', text: '发送了一个窗口抖动。', hold: 200 },
+      { actor: 1, kind: 'status', text: 'offline', hold: 200 },
+      { actor: 1, kind: 'bubble', text: '检测到异常登录', hold: 200 },
+      { actor: 1, kind: 'status', text: 'online', hold: 200 },
+    ],
+  }
+  const film = compile(s)
+  const shakeEnd = film.rows[0].end
+  const offEnd = film.rows[1].end
+  const bubbleEnd = film.rows[2].end
+  const onEnd = film.rows[3].end
+  assert.equal(film.seek(0, shakeEnd).shakeAt, shakeEnd)
+  assert.equal(film.seek(0, shakeEnd + 600).shakeAt, null)
+  assert.deepEqual(film.seek(0, offEnd).status, ['online', 'offline'])
+  assert.equal(film.seek(0, bubbleEnd).bubble.text, '检测到异常登录')
+  assert.deepEqual(film.seek(0, onEnd).status, ['online', 'online'])
+})

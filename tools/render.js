@@ -207,12 +207,12 @@ async function runShots(cdp, baseUrl) {
       const api = window.__desktopReplay;
       api.setCursorVisible(true);
       api.setSeat(0);
-      api.seek(15100);
+      api.seek(16800);
       api.openPane('transcoder');
       api.movePane('transcoder', 18, 342);
       api.setTranscoder('闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒', 'decode');
       api.openPane('chat');
-      api.seek(15100);
+      api.seek(16800);
     })()`)
     await new Promise((r) => setTimeout(r, 150))
     const rawPreview = path.join(tmpDir, 'preview.png')
@@ -247,7 +247,7 @@ async function runShots(cdp, baseUrl) {
       {
         file: 'p4.png',
         q: '?demo=folklore&theme=xp-luna&crt=1&focus=1',
-        js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(15100); api.openPane("transcoder"); api.movePane("transcoder", 18, 342); api.setTranscoder("闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒", "decode"); api.openPane("chat"); api.showBubble("系统提示 · 异常连接", "检测到来自 2008-06-28 的未签名消息", 0); api.seek(15100);',
+        js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(16800); api.openPane("transcoder"); api.movePane("transcoder", 18, 342); api.setTranscoder("闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒", "decode"); api.openPane("chat"); api.showBubble("系统提示 · 异常连接", "检测到来自 2008-06-28 的未签名消息", 0); api.seek(16800);',
       },
     ]
     const panelPaths = []
