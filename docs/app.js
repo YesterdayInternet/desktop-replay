@@ -6,8 +6,10 @@ function element(tag, text, cls) {
   if (cls) node.className = cls
   return node
 }
-const clear = () => structuredClone(SummerScene)
-let scene = clear(),
+const clear = (id = activePreset) => structuredClone(ExampleScenes[id] || SummerScene)
+let activePreset = 'summer',
+  forceCursor = false,
+  scene = clear('summer'),
   film,
   seat = 0,
   at = 0,
@@ -797,7 +799,7 @@ function updateAtmosphere(ms, view, ix) {
   }
 
   const cursor = $('cursor')
-  if (!playing || !row || !chatPane) {
+  if ((!playing && !forceCursor) || !row || !chatPane) {
     cursor.hidden = true
     return
   }
@@ -833,11 +835,31 @@ function updateAtmosphere(ms, view, ix) {
   cursor.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(cy) + 'px)'
 }
 
-$('crt').onclick = () => {
-  const on = $('screen').classList.toggle('crt')
+function setCrt(on) {
+  $('screen').classList.toggle('crt', Boolean(on))
   $('crt').textContent = on ? 'CRT 开' : 'CRT 关'
-  $('crt').setAttribute('aria-pressed', String(on))
+  $('crt').setAttribute('aria-pressed', String(Boolean(on)))
 }
+$('crt').onclick = () => setCrt(!$('screen').classList.contains('crt'))
+
+function loadPreset(id, skipConfirm = false) {
+  if (!Object.hasOwn(ExampleScenes, id)) return
+  if (!skipConfirm && !replaceable()) {
+    $('preset').value = activePreset
+    return
+  }
+  activePreset = id
+  $('preset').value = id
+  scene = clear(id)
+  edited = false
+  layout()
+  refresh(id === 'folklore' ? 5 : 4)
+  if (id === 'folklore' && !skipConfirm) {
+    setCrt(true)
+    notify('已切换《深夜乱码 · 2008》：可把聊天里的乱码复制进「千禧转码器」解开！')
+  }
+}
+$('preset').onchange = (e) => loadPreset(e.target.value)
 
 function runTranscode(mode) {
   const src = $('transIn').value
@@ -875,6 +897,39 @@ $('transCopy').onclick = async () => {
   }
 }
 
+window.__desktopReplay = {
+  duration: () => film.duration,
+  seek: (ms) => paint(ms),
+  setSeat: (id) => setSeat(id ? 1 : 0),
+  applyTheme: (id) => applyTheme(id),
+  setCrt,
+  setPreset: (id) => loadPreset(id, true),
+  openPane: (id) => action(id, 'open'),
+  movePane: (id, x, y) => action(id, 'move', x, y),
+  setCursorVisible: (on) => {
+    forceCursor = Boolean(on)
+    paint(at)
+  },
+  setTranscoder: (text, mode) => {
+    $('transIn').value = text
+    runTranscode(mode === 'encode' ? 'encode' : 'decode')
+  },
+}
+
 layout()
-refresh(4)
-applyTheme('xp-luna')
+const qp = new URLSearchParams(location.search)
+const initDemo = qp.get('demo')
+if (initDemo && Object.hasOwn(ExampleScenes, initDemo)) {
+  loadPreset(initDemo, true)
+} else {
+  refresh(4)
+}
+const initTheme = qp.get('theme')
+applyTheme(initTheme && Object.hasOwn(YiPack.BUILTINS, initTheme) ? initTheme : 'xp-luna')
+if (qp.get('crt') === '1') setCrt(true)
+if (qp.get('focus') === '1') {
+  document.body.classList.add('focus')
+  $('wide').textContent = '返回编辑'
+  fit()
+}
+if (qp.get('open')) action(qp.get('open'), 'open')

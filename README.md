@@ -9,11 +9,19 @@
 
 现在，点一下「阿夏」。她的屏幕上有第二句话吗？
 
-[**打开两台电脑，亲手试试**](https://yesterdayinternet.github.io/desktop-replay/)　·　[下载单文件离线版](https://github.com/YesterdayInternet/desktop-replay/releases/latest/download/desktop-replay.html)　·　[聊聊你的上网记忆](https://github.com/YesterdayInternet/desktop-replay/discussions)
+[**打开两台电脑，亲手试试**](https://yesterdayinternet.github.io/desktop-replay/)　·　[**直达《深夜乱码 · 2008》怪谈 Demo**](https://yesterdayinternet.github.io/desktop-replay/?demo=folklore&crt=1)　·　[下载单文件离线版](https://github.com/YesterdayInternet/desktop-replay/releases/latest/download/desktop-replay.html)　·　[聊聊你的上网记忆](https://github.com/YesterdayInternet/desktop-replay/discussions)
 
-![试玩页截图。蓝天草坡，两列快捷方式，聊天窗口里留着一句还没发出去的话，好友列表停在桌面右侧。](preview.png)
+![10 秒实机动态演示：《深夜乱码 · 2008》怪谈剧本，CRT 显示器扫描线、浮动 2008 拼音候选条、XP 鼠标轨迹滑向发送并点击、以及打完又删掉的瞬间。](preview-demo.gif)
 
-Desktop Replay is a tiny, offline-friendly editor for telling stories across two early-2000s Chinese desktops. Scrub through a conversation, switch sides and rewrite a line. No account or installation required. [English guide](ENGLISH.md)
+![实机界面总览：左侧《深夜乱码 · 2008》双视角桌面，开启 CRT 扫描线，内置「千禧转码器」正把聊天窗里的真实 GBK 乱码还原为“门外不是我，快锁好房门！”。](preview.png)
+
+### 三套原创千禧皮肤 × CRT 怪谈模式
+
+![四宫格对比：XP 经典蓝 Luna、XP 橄榄绿 Olive、Win2000 经典灰、以及 CRT 扫描线 + 千禧转码器实战效果。](preview-skins.png)
+
+> 想要更极致的个人怀旧还原？点击页面顶部「导入 `.yipack`」或直接拖入本地主题包，可在浏览器**纯本地**替换壁纸、桌面图标、头像与提示音（不上传服务器，仓库本身仅包含原创合规默认皮肤）。详情见 [`YIPACK.md`](YIPACK.md)。
+
+Desktop Replay is a tiny, offline-friendly editor & deterministic renderer for telling stories across two early-2000s Chinese desktops. Scrub through a conversation, switch sides, decode real UTF-8↔GBK mojibake clues, or render MP4/GIF clips locally. No account or installation required. [English guide](ENGLISH.md)
 
 ## 换你来拍这十几秒
 
@@ -53,6 +61,10 @@ Desktop Replay is a tiny, offline-friendly editor for telling stories across two
 - 播放时自动演出现场细节：拟真 XP 鼠标轨迹（打字、滑向「发送」并点击）、浮动的 2008 风格拼音输入法候选条；桌面内置零依赖 **「千禧转码器」**（UTF-8 ↔ GBK 乱码互转，可随时把暗号加密成乱码或从乱码还原）。
 - 这里的桌面是为叙事制作的原创网页布景，借鉴了 XP 年代的中文电脑。程序名称、壁纸、图标、头像和声音用于这部虚构小品。没有安装系统、连接真实聊天服务或读取你的文件夹。
 - 时间轴重演的是消息与输入。手动摆放的窗口按视角保留在当页，未写入 JSON。输入法状态条和部分工具栏是布景。切换视角便于创作，不能用来保密。
-- 暂不生成视频。桌面拍摄时可点「只看桌面」后自行录屏。
+- **零依赖程序化离线出片（MP4 / GIF / 截图）**：不需要手动录屏或 `npm install`，只要本机有 Node.js 22+、Chrome/Chromium 与 `ffmpeg`，即可按确定性时间点 `t` 逐帧渲染出片：
+  ```bash
+  node tools/render.js --mode mp4 --demo folklore --crt 1 --fps 24 --out dist/demo.mp4
+  node tools/render.js --mode gif --demo folklore --crt 1 --fps 10 --out preview-demo.gif
+  ```
 
 [剧本格式和示例](FORMAT.md) · [`.yipack` 本地皮肤包协议](YIPACK.md) · [贡献方式](CONTRIBUTING.md) · [MIT 许可](LICENSE)

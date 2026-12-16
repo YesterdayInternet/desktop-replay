@@ -21,3 +21,12 @@ test('preserves ASCII and even-length Chinese runs round-trip', () => {
   const decoded = MillenniumTranscoder.fromMojibake(encoded.output)
   assert.equal(decoded.output, sample)
 })
+
+test('FolkloreScene compiles and its mojibake clue decodes cleanly', () => {
+  const DesktopReplay = require('../docs/replay.js')
+  const { FolkloreScene } = require('../docs/example.js')
+  const compiled = DesktopReplay.compile(FolkloreScene)
+  assert.ok(compiled.duration > 10000)
+  const clue = FolkloreScene.lines[4].text
+  assert.equal(MillenniumTranscoder.fromMojibake(clue).output, '门外不是我，快锁好房门！')
+})

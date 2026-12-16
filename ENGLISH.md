@@ -6,7 +6,8 @@
 2. Press 播放 to play. Click a line in the script to jump to its key moment. Click 改写 to change its text or turn 打完删掉 (erase) into 发送 (send).
 3. 导出 JSON exports the entire scene, including both people's drafts. 导入剧本 loads it again. Use fictional data. A reload discards unsaved changes.
 4. Switch between three built-in clean-room millennium skins (XP Luna, XP Olive, Win2000 Classic), toggle the retro **CRT scanline** filter, or import/drop a local `.yipack` (BYOA) theme pack to customize wallpaper, icons, portraits, and sounds entirely in your browser.
-5. During playback, a procedural XP cursor and floating 2008-style Pinyin IME candidate bar follow the active viewpoint; open the built-in **Millennium Transcoder** (`千禧转码器`) desktop app for offline UTF-8 ↔ GBK mojibake encoding and decoding.
+5. During playback, a procedural XP cursor and floating 2008-style Pinyin IME candidate bar follow the active viewpoint; switch presets to try the original *Midnight Mojibake · 2008* (`深夜乱码 · 2008`) folklore demo ([direct link](https://yesterdayinternet.github.io/desktop-replay/?demo=folklore&crt=1)) and decode the real UTF-8↔GBK clue inside the built-in **Millennium Transcoder** (`千禧转码器`).
+6. Need deterministic video/GIF output without manual screen recording? Run `node tools/render.js --mode mp4 --demo folklore --crt 1 --out dist/demo.mp4` (Node.js 22+ with local Chrome/Chromium and `ffmpeg`, zero npm dependencies).
 
 The editor is in Chinese. [Scene example](FORMAT.md) · [`.yipack` spec](YIPACK.md) · [Discussion](https://github.com/YesterdayInternet/desktop-replay/discussions) · [MIT](LICENSE)
 

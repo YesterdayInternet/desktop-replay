@@ -895,6 +895,16 @@ time {
   padding: 4px;
   color: #cad7df;
 }
+#preset {
+  width: auto;
+  margin: 0;
+  padding: 4px 7px;
+  font-size: 13px;
+  background: #0b1824;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--paper);
+}
 #lines {
   flex: 1 0 0;
   overflow: auto;
