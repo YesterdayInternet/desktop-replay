@@ -14,7 +14,7 @@
 <div class="intro"><div><small>DESKTOP REPLAY　/　01</small><h1 id="title"></h1></div><p>试试切换视角，看看哪句话只留在了自己的电脑上。</p></div>
 <div class="layout">
 <section class="monitor" aria-label="两台电脑">
-<div class="rail"><span>电脑视角</span><div id="roles"><button id="first"></button><button id="second"></button></div><label class="theme-picker" for="theme">皮肤<select id="theme" aria-label="桌面皮肤"><option value="xp-luna">XP 经典蓝 (Luna)</option><option value="xp-olive">XP 橄榄绿 (Olive)</option><option value="classic-2000">Win2000 经典灰</option></select></label><button id="sound" aria-pressed="false">声音关</button><button id="wide">只看桌面</button></div>
+<div class="rail"><span>电脑视角</span><div id="roles"><button id="first"></button><button id="second"></button></div><label class="theme-picker" for="theme">皮肤<select id="theme" aria-label="桌面皮肤"><option value="xp-luna">XP 经典蓝 (Luna)</option><option value="xp-olive">XP 橄榄绿 (Olive)</option><option value="classic-2000">Win2000 经典灰</option></select></label><button id="crt" aria-pressed="false" title="复古 CRT 显示器扫描线效果">CRT 关</button><button id="sound" aria-pressed="false">声音关</button><button id="wide">只看桌面</button></div>
 <div id="screen">
 <div id="desktop" class="theme-xp-luna">
 <img id="wallpaper" alt="" hidden>
@@ -36,9 +36,12 @@
 <div class="avatars"><div>▼　对方形象</div><div id="look"></div><div>▼　我的形象</div><div id="self"></div></div></div>
 <div class="foot"><span>查看聊天记录请点击工具条右侧按钮</span><button data-do="close">关闭(C)</button><button id="next" title="将这句草稿改为发送，或新写一句">发送(S)</button></div>
 </section>
+<section class="pane" id="transcoder"><div class="caption"><strong id="transcoderTitle">千禧转码器 · UTF-8 ↔ GBK</strong></div><div class="menuline">文件(F)　编码(E)　帮助(H)</div><div class="transbody"><label>原始文本 / 乱码输入<textarea id="transIn" placeholder="输入中文（如：我这里搞定了）或粘贴乱码（如：鎴戣繖閲屾悶瀹氫簡）…"></textarea></label><div class="transbar"><button type="button" id="transEncode">加密为乱码 (UTF-8→GBK)</button><button type="button" id="transDecode">从乱码还原 (GBK→UTF-8)</button><button type="button" id="transSample">试一句暗号</button><button type="button" id="transCopy">复制结果</button></div><label>转码结果<textarea id="transOut" readonly placeholder="转换结果将显示在这里…"></textarea></label></div><div class="statusbar"><span id="transStatus">就绪 · UTF-8 ↔ GBK (CP936)</span><span>离线本地计算</span></div></section>
+<div id="ime" hidden aria-hidden="true"><div class="ime-comp"><b id="imeComp"></b><span>简体拼音</span></div><div class="ime-cands" id="imeCands"></div></div>
+<div id="cursor" hidden aria-hidden="true"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M1 1L1 19L5.5 14.5L9 22L12 20.5L8.5 13L15 13Z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
 <div id="language" title="输入法状态条（场景道具）"><span>CH</span><b>中</b> 简体拼音　<span>月</span>　。，　▦　⌄</div>
 <div id="launcher" hidden><strong id="user"></strong><div id="programs"></div><button id="hideStart">收起菜单</button></div>
-<div id="task"><button id="start"><i></i><span id="startLabel">开始</span></button><div id="quick"></div><button data-task="chat">夏日传讯</button><button data-task="book">同学录</button><button data-task="files">我的电脑</button><button data-task="buddies">我的好友</button><div id="tray"></div><time id="clock"></time></div>
+<div id="task"><button id="start"><i></i><span id="startLabel">开始</span></button><div id="quick"></div><button data-task="chat">夏日传讯</button><button data-task="book">同学录</button><button data-task="files">我的电脑</button><button data-task="buddies">我的好友</button><button data-task="transcoder">千禧转码器</button><div id="tray"></div><time id="clock"></time></div>
 </div></div>
 <div class="transport"><button id="back" title="从头播放" aria-label="从头播放">↺</button><button id="play">播放</button><span id="position"></span><input type="range" id="seek" aria-label="时间轴，单位毫秒" min="0" step="1" value="0"><span id="length"></span></div>
 </section>
@@ -50,5 +53,5 @@
 <output id="notice" role="status"></output>
 </main>
 <dialog id="editor"><form id="form"><h2 id="editing"></h2><div id="fields"></div><div class="actions"><button type="button" id="remove">删除</button><button type="button" id="cancel">取消</button><button id="ok">保存</button></div><output id="error" role="alert"></output></form></dialog>
-<script src="replay.js"></script><script src="example.js"></script><script src="art.js"></script><script src="yipack.js"></script><script src="app.js"></script>
+<script src="replay.js"></script><script src="example.js"></script><script src="art.js"></script><script src="yipack.js"></script><script src="transcoder.js"></script><script src="app.js"></script>
 </body></html>

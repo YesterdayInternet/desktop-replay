@@ -77,6 +77,7 @@ const shortcuts = [
   ['dial', '宽带连接'],
   ['pictures', '毕业照片'],
   ['pad', '同学录', 'book'],
+  ['write', '千禧转码器', 'transcoder'],
   ['text', '新建 文本文档'],
   ['folder', '下载的文件'],
 ]
@@ -121,7 +122,7 @@ for (const [icon, name, target] of shortcuts) {
     if (!e.detail || e.pointerType === 'touch') open()
   }
   $('shortcuts').append(b)
-  if (['docs', 'pc', 'talk', 'pad', 'dial'].includes(icon)) {
+  if (['docs', 'pc', 'talk', 'pad', 'write', 'dial'].includes(icon)) {
     const item = element('button', name)
     item.prepend(glyph(icon, 24))
     item.onclick = () => {
@@ -163,6 +164,7 @@ for (const [id, key] of [
   ['book', 'pad'],
   ['buddies', 'person'],
   ['files', 'pc'],
+  ['transcoder', 'write'],
 ]) {
   document.querySelector('[data-task="' + id + '"]').prepend(glyph(key))
   $(id).querySelector('.caption').prepend(glyph(key))
@@ -258,7 +260,7 @@ document
 document
   .querySelectorAll('[data-task]')
   .forEach((b) => (b.onclick = () => action(b.dataset.task, 'task')))
-for (const id of ['chat', 'book', 'files', 'buddies']) {
+for (const id of ['chat', 'book', 'files', 'buddies', 'transcoder']) {
   const pane = $(id),
     bar = pane.querySelector('.caption')
   for (const [label, glyph, kind] of [
@@ -298,6 +300,7 @@ function layout() {
   panes = [0, 1].map(() => [
     { id: 'book', x: 126, y: 82, w: 590, h: 419, status: 'minimized' },
     { id: 'files', x: 96, y: 105, w: 614, h: 428, status: 'closed' },
+    { id: 'transcoder', x: 164, y: 112, w: 468, h: 356, status: 'closed' },
     { id: 'buddies', x: 802, y: 42, w: 206, h: 577, status: 'visible' },
     { id: 'chat', x: 203, y: 119, w: 555, h: 445, status: 'visible' },
   ])
@@ -358,11 +361,13 @@ function paint(ms) {
       if (y < 0 || y + active.offsetHeight > list.clientHeight) list.scrollTop += y
     }
   }
+  updateAtmosphere(at, view, ix)
 }
 function pause() {
   playing = false
   cancelAnimationFrame(animation)
   $('play').textContent = at === film.duration ? '重播' : '播放'
+  $('cursor').hidden = true
 }
 function playCue(kind) {
   if (!sound) return
@@ -750,6 +755,125 @@ $('screen').addEventListener('drop', async (e) => {
   const file = e.dataTransfer?.files?.[0]
   if (file) await loadPackFile(file)
 })
+
+const imePool = ['的', '了', '在', '是', '我', '有', '和', '就', '不', '人', '都', '一', '上', '也', '很', '到', '说', '要', '去', '你', '会', '着', '看', '好']
+function updateAtmosphere(ms, view, ix) {
+  const row = ix >= 0 ? film.rows[ix] : null
+  const chatPane = panes?.[seat]?.find((p) => p.id === 'chat')
+  const bookPane = panes?.[seat]?.find((p) => p.id === 'book')
+  const ime = $('ime')
+  const isTypingHere =
+    row &&
+    row.actor === seat &&
+    row.kind !== 'post' &&
+    ms > row.start &&
+    ms < row.peak &&
+    view.draft.length > 0 &&
+    chatPane?.status === 'visible'
+
+  if (isTypingHere) {
+    const chars = Array.from(view.draft)
+    const last = chars[chars.length - 1]
+    if (/[\u4e00-\u9fff]/.test(last)) {
+      const code = last.codePointAt(0) || 0
+      const alts = [0, 5, 11].map((step) => imePool[(code + step) % imePool.length])
+      $('imeComp').textContent = 'pinyin · ' + chars.slice(-4).join('')
+      const cands = $('imeCands')
+      cands.replaceChildren()
+      ;[last, ...alts].forEach((ch, idx) => {
+        cands.append(element('span', idx + 1 + '.' + ch, idx === 0 ? 'first' : ''))
+      })
+      const r = chatPane.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : chatPane
+      const left = Math.max(8, Math.min(r.x + 28 + Math.min(chars.length * 10, 220), 820))
+      const top = Math.max(8, Math.min(r.y + r.h - 46, 682))
+      ime.style.left = left + 'px'
+      ime.style.top = top + 'px'
+      ime.hidden = false
+    } else {
+      ime.hidden = true
+    }
+  } else {
+    ime.hidden = true
+  }
+
+  const cursor = $('cursor')
+  if (!playing || !row || !chatPane) {
+    cursor.hidden = true
+    return
+  }
+  const cRect = chatPane.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : chatPane
+  const bRect = bookPane?.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : bookPane
+  let cx = cRect.x + 220
+  let cy = cRect.y + 190
+  let clicking = false
+  if (row.actor === seat) {
+    if (row.kind === 'post' && bRect) {
+      cx = bRect.x + bRect.w * 0.52
+      cy = bRect.y + bRect.h * 0.48
+      clicking = Math.abs(ms - row.end) < 150
+    } else {
+      const draftX = cRect.x + 120 + Math.min(view.draft.length * 8, 160)
+      const draftY = cRect.y + cRect.h - 86
+      const sendX = cRect.x + cRect.w - 46
+      const sendY = cRect.y + cRect.h - 18
+      if (row.kind === 'send' && ms > row.peak && row.end > row.peak) {
+        const p = Math.max(0, Math.min(1, (ms - row.peak) / Math.max(120, row.end - row.peak)))
+        const ease = p * p * (3 - 2 * p)
+        cx = draftX + (sendX - draftX) * ease
+        cy = draftY + (sendY - draftY) * ease
+        clicking = row.end - ms < 140
+      } else {
+        cx = draftX
+        cy = draftY
+      }
+    }
+  }
+  cursor.hidden = false
+  cursor.classList.toggle('clicking', clicking)
+  cursor.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(cy) + 'px)'
+}
+
+$('crt').onclick = () => {
+  const on = $('screen').classList.toggle('crt')
+  $('crt').textContent = on ? 'CRT 开' : 'CRT 关'
+  $('crt').setAttribute('aria-pressed', String(on))
+}
+
+function runTranscode(mode) {
+  const src = $('transIn').value
+  if (!src) {
+    $('transOut').value = ''
+    $('transStatus').textContent = '请输入文本或乱码'
+    return
+  }
+  const res =
+    mode === 'encode'
+      ? MillenniumTranscoder.toMojibake(src)
+      : MillenniumTranscoder.fromMojibake(src)
+  $('transOut').value = res.output
+  $('transStatus').textContent =
+    (mode === 'encode' ? '已加密为 GBK 乱码' : '已还原为 UTF-8 中文') +
+    ' · ' +
+    res.bytes +
+    ' 字节'
+}
+$('transEncode').onclick = () => runTranscode('encode')
+$('transDecode').onclick = () => runTranscode('decode')
+$('transSample').onclick = () => {
+  $('transIn').value = '我这里搞定了，晚上老地方见！'
+  runTranscode('encode')
+}
+$('transCopy').onclick = async () => {
+  const val = $('transOut').value
+  if (!val) return notify('还没有可复制的转码结果')
+  try {
+    await navigator.clipboard.writeText(val)
+    notify('已复制转码结果')
+  } catch {
+    $('transOut').select()
+    notify('已选中结果，请按 Ctrl+C / Cmd+C 复制')
+  }
+}
 
 layout()
 refresh(4)

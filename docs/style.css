@@ -1437,3 +1437,143 @@ body.focus .layout {
   border-top: 1px solid #808080;
 }
 
+/* CRT retro display mode */
+#crt {
+  padding: 6px;
+  color: #c2d3e1;
+}
+#crt[aria-pressed="true"] {
+  background: #23435a;
+  color: var(--mint);
+}
+#screen.crt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(circle at 50% 50%, transparent 64%, rgba(0, 12, 24, 0.34) 100%);
+}
+#screen.crt #desktop {
+  filter: contrast(1.06) saturate(1.08);
+}
+
+/* Built-in Millennium Transcoder mini-app */
+.transbody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  background: var(--yi-pane-bg);
+}
+.transbody label {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+  color: #111;
+  font-size: 12px;
+}
+.transbody textarea {
+  flex: 1;
+  min-height: 62px;
+  width: 100%;
+  resize: none;
+  padding: 5px 6px;
+  background: #fff;
+  color: #111;
+  border: 2px inset #d4d0c8;
+  font: 13px / 1.45 "SimSun", "NSimSun", Tahoma, monospace;
+  user-select: text;
+}
+.transbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#desktop .transbar button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid #7f9db9;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff, #e3e0d3);
+  color: #111;
+  font-size: 12px;
+}
+#desktop .transbar button:hover {
+  background: linear-gradient(180deg, #fff, #d6e9ff);
+}
+#desktop.theme-classic-2000 .transbar button {
+  border-radius: 0;
+  background: #d4d0c8;
+  border: 2px outset #ffffff;
+}
+
+/* Floating 2008 Pinyin IME candidate box */
+#ime {
+  position: absolute;
+  z-index: 10;
+  min-width: 186px;
+  background: #ffffff;
+  border: 1px solid #4a84c6;
+  box-shadow: 2px 2px 5px rgba(16, 44, 84, 0.32);
+  font: 12px / 1.4 "SimSun", Tahoma, sans-serif;
+  color: #111;
+  pointer-events: none;
+}
+.ime-comp {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 7px;
+  background: linear-gradient(180deg, #eef6ff, #d4e8ff);
+  border-bottom: 1px solid #9cc1ea;
+  color: #104282;
+}
+.ime-comp b {
+  font-weight: 700;
+  color: #0b2d5c;
+}
+.ime-comp span {
+  font-size: 11px;
+  color: #4f74a3;
+}
+.ime-cands {
+  display: flex;
+  gap: 9px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+.ime-cands .first {
+  color: #b42412;
+  font-weight: 700;
+}
+
+/* Procedural XP arrow cursor */
+#cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 11;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.38));
+}
+#cursor.clicking svg {
+  transform: scale(0.86);
+}
+
+

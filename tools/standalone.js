@@ -7,7 +7,7 @@ const html = read('docs/index.html')
     () => '<style>' + read('docs/style.css') + '</style>',
   )
   .replace(
-    /<script src="(replay|example|art|yipack|app)\.js"><\/script>/g,
+    /<script src="(replay|example|art|yipack|transcoder|app)\.js"><\/script>/g,
     (_, name) =>
       '<script>' + read('docs/' + name + '.js').replace(/<\/script/gi, '<\\/script') + '</script>',
   )
