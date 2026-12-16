@@ -4,7 +4,12 @@ const YiPack = require('../docs/yipack.js')
 
 const SAMPLE_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+const SAMPLE_PNG_RAW =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 const SAMPLE_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+const SAMPLE_WAV_RAW = 'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='
+const SAMPLE_WOFF2 = 'data:font/woff2;base64,d09GMgABAAAAAA=='
+const SAMPLE_WOFF2_RAW = 'd09GMgABAAAAAA=='
 
 test('内置三套千禧年皮肤均可解析且带完整 token 与文案', () => {
   for (const id of ['xp-luna', 'xp-olive', 'classic-2000']) {
@@ -73,4 +78,63 @@ test('导出的 .yipack 模板可以直接原样重新导入', () => {
   assert.equal(roundtrip.base, 'classic-2000')
   assert.equal(roundtrip.isCustom, true)
   assert.equal(roundtrip.className, 'theme-classic-2000')
+  assert.equal(roundtrip.font, null)
 })
+
+test('支持可选 woff2 字体与扩展音效槽位，并拒绝外链字体', () => {
+  const base = YiPack.createTemplate('xp-luna')
+  const ok = YiPack.resolve({
+    ...base,
+    font: SAMPLE_WOFF2,
+    sounds: { receive: SAMPLE_WAV, online: SAMPLE_WAV, system: SAMPLE_WAV, shake: SAMPLE_WAV },
+  })
+  assert.equal(ok.font, SAMPLE_WOFF2)
+  assert.equal(ok.sounds.online, SAMPLE_WAV)
+  assert.equal(ok.sounds.system, SAMPLE_WAV)
+  assert.equal(ok.sounds.shake, SAMPLE_WAV)
+
+  assert.throws(() => YiPack.validate({ ...base, font: 'https://evil.example/a.woff2' }))
+  assert.throws(() => YiPack.validate({ ...base, font: 'data:font/ttf;base64,AAAA' }))
+})
+
+test('自动兼容本地 yi-skin/1 JSON 皮肤包并执行同级安全校验', () => {
+  const skin = {
+    format: 'yi-skin/1',
+    id: 'local-retro',
+    name: '本地千禧自制包',
+    grid12: { woff2: SAMPLE_WOFF2_RAW },
+    notify: { wav: SAMPLE_WAV_RAW },
+    sounds: { online: { wav: SAMPLE_WAV_RAW }, system: { wav: SAMPLE_WAV_RAW } },
+    slots: {
+      wallpaper: { png: SAMPLE_PNG_RAW },
+      headA: { png: SAMPLE_PNG_RAW },
+      headB: { png: SAMPLE_PNG_RAW },
+      pc: { png: SAMPLE_PNG_RAW },
+      bin: { png: SAMPLE_PNG_RAW },
+      myDocs: { png: SAMPLE_PNG_RAW },
+      playerApp: { png: SAMPLE_PNG_RAW },
+    },
+  }
+  const resolved = YiPack.resolve(skin)
+  assert.equal(resolved.isCustom, true)
+  assert.equal(resolved.name, '本地千禧自制包')
+  assert.equal(resolved.font, SAMPLE_WOFF2)
+  assert.equal(resolved.wallpaper, SAMPLE_PNG)
+  assert.equal(resolved.portraits.seat0, SAMPLE_PNG)
+  assert.equal(resolved.portraits.seat1, SAMPLE_PNG)
+  assert.equal(resolved.icons.pc, SAMPLE_PNG)
+  assert.equal(resolved.icons.trash, SAMPLE_PNG)
+  assert.equal(resolved.icons.docs, SAMPLE_PNG)
+  assert.equal(resolved.icons.music, SAMPLE_PNG)
+  assert.equal(resolved.sounds.receive, SAMPLE_WAV)
+  assert.equal(resolved.sounds.online, SAMPLE_WAV)
+  assert.equal(resolved.sounds.system, SAMPLE_WAV)
+
+  assert.throws(() =>
+    YiPack.resolve({
+      format: 'yi-skin/1',
+      slots: { wallpaper: 'https://evil.example/w.png' },
+    }),
+  )
+})
+

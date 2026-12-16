@@ -1,7 +1,7 @@
 // Zero-dependency deterministic renderer (Node 22+ built-in WebSocket + local Chrome CDP + ffmpeg).
 // Usage:
-//   node tools/render.js --mode shots                     # Refresh crisp 2x preview.png & 1:1 preview-skins.png
-//   node tools/render.js --mode gif --out preview-demo.gif
+//   node tools/render.js --mode shots                     # Refresh crisp 2x preview.webp & 1:1 preview-skins.webp
+//   node tools/render.js --mode webp --out preview-demo.webp
 //   node tools/render.js --mode mp4 --demo folklore --crt 1 --out dist/demo.mp4
 'use strict'
 const fs = require('node:fs')
@@ -200,7 +200,7 @@ async function lockNativeDesktop(cdp) {
 async function runShots(cdp, baseUrl) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-shots-'))
   try {
-    // 1. Main preview.png: Full editor view at 1520x980 @2x Retina (so #desktop is crisp, no fractional blur)
+    // 1. Main preview.webp: Full editor view at 1520x980 @2x Retina (3040x1960 crisp WebP, zero fractional blur)
     await cdp.setViewport(1520, 980, 2)
     await waitLoad(cdp, baseUrl + '?demo=folklore&theme=xp-luna&crt=0')
     await cdp.evalJs(`(() => {
@@ -215,15 +215,40 @@ async function runShots(cdp, baseUrl) {
       api.seek(15100);
     })()`)
     await new Promise((r) => setTimeout(r, 150))
-    await cdp.screenshot(path.join(ROOT, 'preview.png'))
+    const rawPreview = path.join(tmpDir, 'preview.png')
+    await cdp.screenshot(rawPreview)
+    execFileSync('ffmpeg', [
+      '-y',
+      '-i', rawPreview,
+      '-c:v', 'libwebp',
+      '-quality', '90',
+      '-compression_level', '6',
+      path.join(ROOT, 'preview.webp'),
+    ], { stdio: 'inherit' })
 
-    // 2. 4-panel showcase grid (preview-skins.png): exact 1024x768 @1x per panel -> 2048x1536 native 1:1 (ZERO scaling!)
+    // 2. 4-panel showcase grid (preview-skins.webp): exact 1024x768 @1x per panel -> 2048x1536 native 1:1 WebP
     await cdp.setViewport(1100, 920, 1)
     const panels = [
-      { file: 'p1.png', q: '?demo=summer&theme=xp-luna&crt=0&focus=1', js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(8900);' },
-      { file: 'p2.png', q: '?demo=summer&theme=xp-olive&crt=0&focus=1', js: 'api.setSeat(1); api.setCursorVisible(false); api.seek(12600);' },
-      { file: 'p3.png', q: '?demo=summer&theme=classic-2000&crt=0&focus=1', js: 'api.setSeat(0); api.setCursorVisible(false); api.openPane("book"); api.seek(14500);' },
-      { file: 'p4.png', q: '?demo=folklore&theme=xp-luna&crt=1&focus=1', js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(15100); api.openPane("transcoder"); api.movePane("transcoder", 18, 342); api.setTranscoder("闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒", "decode"); api.openPane("chat"); api.seek(15100);' },
+      {
+        file: 'p1.png',
+        q: '?demo=summer&theme=xp-luna&crt=0&focus=1',
+        js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(8900);',
+      },
+      {
+        file: 'p2.png',
+        q: '?demo=summer&theme=xp-olive&crt=0&focus=1',
+        js: 'api.setSeat(1); api.setCursorVisible(false); api.seek(12600); api.openPane("player"); api.movePane("player", 654, 412); api.setPlayerState(0, true, 24);',
+      },
+      {
+        file: 'p3.png',
+        q: '?demo=summer&theme=classic-2000&crt=0&focus=1',
+        js: 'api.setSeat(0); api.setCursorVisible(false); api.openPane("book"); api.setBookPage("portal"); api.seek(14500);',
+      },
+      {
+        file: 'p4.png',
+        q: '?demo=folklore&theme=xp-luna&crt=1&focus=1',
+        js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(15100); api.openPane("transcoder"); api.movePane("transcoder", 18, 342); api.setTranscoder("闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒", "decode"); api.openPane("chat"); api.showBubble("系统提示 · 异常连接", "检测到来自 2008-06-28 的未签名消息", 0); api.seek(15100);',
+      },
     ]
     const panelPaths = []
     for (const p of panels) {
@@ -245,10 +270,12 @@ async function runShots(cdp, baseUrl) {
       '[0:v][1:v]hstack=inputs=2[top];[2:v][3:v]hstack=inputs=2[bot];[top][bot]vstack=inputs=2[out]',
       '-map', '[out]',
       '-frames:v', '1',
-      '-update', '1',
-      path.join(ROOT, 'preview-skins.png'),
+      '-c:v', 'libwebp',
+      '-quality', '90',
+      '-compression_level', '6',
+      path.join(ROOT, 'preview-skins.webp'),
     ], { stdio: 'inherit' })
-    console.log('Generated crisp 2x preview.png and native 2048x1536 preview-skins.png')
+    console.log('Generated crisp 2x preview.webp and native 2048x1536 preview-skins.webp')
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
@@ -276,10 +303,28 @@ async function runSequence(cdp, baseUrl, opts) {
       await cdp.screenshot(framePath, clip)
       idx++
     }
-    const outPath = path.resolve(ROOT, opts.out || (opts.mode === 'gif' ? 'preview-demo.gif' : 'dist/desktop-replay.mp4'))
+    const defaultOut =
+      opts.mode === 'webp'
+        ? 'preview-demo.webp'
+        : opts.mode === 'gif'
+          ? 'preview-demo.gif'
+          : 'dist/desktop-replay.mp4'
+    const outPath = path.resolve(ROOT, opts.out || defaultOut)
     fs.mkdirSync(path.dirname(outPath), { recursive: true })
-    if (opts.mode === 'gif') {
-      // Native 1024x768, 256-color palette, zero downscaling for razor-sharp text & UI edges.
+    if (opts.mode === 'webp') {
+      // Native 1024x768 animated WebP with libwebp_anim inter-frame delta compression.
+      execFileSync('ffmpeg', [
+        '-y',
+        '-framerate', String(opts.fps),
+        '-i', path.join(tmpDir, 'f_%05d.png'),
+        '-c:v', 'libwebp_anim',
+        '-lossless', '0',
+        '-quality', '82',
+        '-compression_level', '5',
+        '-loop', '0',
+        outPath,
+      ], { stdio: 'inherit' })
+    } else if (opts.mode === 'gif') {
       execFileSync('ffmpeg', [
         '-y',
         '-framerate', String(opts.fps),

@@ -56,11 +56,16 @@
   - `author`：作者或备注（1–48 字）。
   - `base`：继承的内置基底皮肤，支持 `"xp-luna"`（默认）、`"xp-olive"`、`"classic-2000"`。
   - `tokens`：白名单 CSS 变量覆盖（如 `--yi-font`、`--yi-desktop-bg`、`--yi-pane-bg`、`--yi-pane-border`、`--yi-title-bg`、`--yi-taskbar-bg`、`--yi-start-bg`、`--yi-tray-bg`、`--yi-im-bg` 等）。禁止 `url(...)`、`@import`、分号与大括号等注入语法。
+  - `font`：可选本地点阵/复古字体，仅接受 `font/woff2` 的 Base64 Data URL（如 `data:font/woff2;base64,...`，禁止外链），加载后自动注入为桌面字体 `YiLocalGrid12`。
   - `wallpaper`：桌面壁纸，仅接受 `png` / `jpeg` / `webp` / `gif` 的 Base64 Data URL（**禁止外链和 SVG**）。
   - `icons`：图标槽位覆盖，支持 `docs`、`pc`、`network`、`trash`、`world`、`talk`、`music`、`dial`、`pictures`、`pad`、`text`、`folder`、`drive`、`cd`、`desktop`、`person`、`game`、`house`、`calendar`、`mail`、`video`、`phone`、`image`、`gift`、`write`、`bell`、`cut`、`paste`、`speaker`、`shield`。
   - `portraits`：双方角色头像覆盖（`seat0`、`seat1`）。
-  - `sounds`：提示音覆盖（`send`、`receive`、`post`），仅接受 `wav` / `mpeg` / `ogg` / `webm` 的 Base64 Data URL。
+  - `sounds`：提示音覆盖（`send`、`receive`、`post`、`online`、`system`、`shake`），仅接受 `wav` / `mpeg` / `ogg` / `webm` 的 Base64 Data URL。
   - `labels`：界面文本槽位覆盖（`start`、`imTitle`、`bookTitle`、`bookUrl`），全部通过 `textContent` 渲染。
+
+## 兼容本地 `yi-skin/1` 皮肤包
+
+除标准 `.yipack` 外，导入器还自动兼容本地的 `format: "yi-skin/1"` JSON 皮肤包（包含 `grid12.woff2`、`slots`、`notify`、`sounds` 等字段），会在浏览器本地自动映射为 `.yipack` 结构并执行同等级别的安全校验（拒绝外链与非法脚本）。
 
 ## 在本地把图片/音频转成 Data URL
 

@@ -75,7 +75,7 @@ const shortcuts = [
   ['trash', '回收站'],
   ['world', '网上冲浪', 'book'],
   ['talk', '夏日传讯', 'buddies'],
-  ['music', '音乐收藏'],
+  ['music', '千禧听听', 'player'],
   ['dial', '宽带连接'],
   ['pictures', '毕业照片'],
   ['pad', '同学录', 'book'],
@@ -124,7 +124,7 @@ for (const [icon, name, target] of shortcuts) {
     if (!e.detail || e.pointerType === 'touch') open()
   }
   $('shortcuts').append(b)
-  if (['docs', 'pc', 'talk', 'pad', 'write', 'dial'].includes(icon)) {
+  if (['docs', 'pc', 'talk', 'music', 'pad', 'write', 'dial'].includes(icon)) {
     const item = element('button', name)
     item.prepend(glyph(icon, 24))
     item.onclick = () => {
@@ -167,6 +167,7 @@ for (const [id, key] of [
   ['buddies', 'person'],
   ['files', 'pc'],
   ['transcoder', 'write'],
+  ['player', 'music'],
 ]) {
   document.querySelector('[data-task="' + id + '"]').prepend(glyph(key))
   $(id).querySelector('.caption').prepend(glyph(key))
@@ -234,6 +235,9 @@ function profiles() {
 }
 function action(id, kind, x, y) {
   panes[seat] = DesktopReplay.move(panes[seat], id, kind, x, y, { w: 1024, h: 738 })
+  if (id === 'chat' && (kind === 'open' || kind === 'focus' || kind === 'task')) {
+    document.querySelector('[data-task="chat"]')?.classList.remove('unread')
+  }
   place()
 }
 function place() {
@@ -262,7 +266,7 @@ document
 document
   .querySelectorAll('[data-task]')
   .forEach((b) => (b.onclick = () => action(b.dataset.task, 'task')))
-for (const id of ['chat', 'book', 'files', 'buddies', 'transcoder']) {
+for (const id of ['chat', 'book', 'files', 'buddies', 'transcoder', 'player']) {
   const pane = $(id),
     bar = pane.querySelector('.caption')
   for (const [label, glyph, kind] of [
@@ -303,6 +307,7 @@ function layout() {
     { id: 'book', x: 126, y: 82, w: 590, h: 419, status: 'minimized' },
     { id: 'files', x: 96, y: 105, w: 614, h: 428, status: 'closed' },
     { id: 'transcoder', x: 164, y: 112, w: 468, h: 356, status: 'closed' },
+    { id: 'player', x: 642, y: 392, w: 326, h: 222, status: 'closed' },
     { id: 'buddies', x: 802, y: 42, w: 206, h: 577, status: 'visible' },
     { id: 'chat', x: 203, y: 119, w: 555, h: 445, status: 'visible' },
   ])
@@ -417,11 +422,20 @@ function play() {
   $('play').textContent = '暂停'
   function tick(now) {
     const t = now - lastFrame
-    if (sound) {
-      for (const r of film.rows)
-        if ((r.kind === 'send' || r.kind === 'post') && r.end > at && r.end <= Math.round(t)) {
-          playCue(r.kind === 'post' ? 'post' : r.actor === seat ? 'send' : 'receive')
+    for (const r of film.rows) {
+      if ((r.kind === 'send' || r.kind === 'post') && r.end > at && r.end <= Math.round(t)) {
+        if (sound) playCue(r.kind === 'post' ? 'post' : r.actor === seat ? 'send' : 'receive')
+        if (r.kind === 'send' && r.actor !== seat) {
+          const chatPane = panes?.[seat]?.find((p) => p.id === 'chat')
+          if (chatPane && chatPane.status !== 'visible') {
+            document.querySelector('[data-task="chat"]')?.classList.add('unread')
+            showBubble(
+              scene.people[r.actor] + ' 发来一条消息',
+              r.text.length > 26 ? r.text.slice(0, 26) + '…' : r.text,
+            )
+          }
         }
+      }
     }
     paint(t)
     if (at >= film.duration) pause()
@@ -605,10 +619,10 @@ function updateThumb() {
 logArea.onscroll = updateThumb
 new ResizeObserver(updateThumb).observe(logArea)
 $('up').onclick = () => {
-  logArea.scrollTop -= 40
+  logArea.scrollTop -= 20
 }
 $('down').onclick = () => {
-  logArea.scrollTop += 40
+  logArea.scrollTop += 20
 }
 $('thumb').onpointerdown = (e) => {
   const initial = logArea.scrollTop
@@ -667,11 +681,31 @@ $('file').onchange = async (e) => {
     notify(err instanceof SyntaxError ? '文件不是有效 JSON' : err.message)
   }
 }
+let localFontStyle = null
+function applyLocalFont(fontDataUrl) {
+  if (localFontStyle) {
+    localFontStyle.remove()
+    localFontStyle = null
+  }
+  if (fontDataUrl) {
+    localFontStyle = document.createElement('style')
+    localFontStyle.textContent =
+      '@font-face{font-family:"YiLocalGrid12";src:url("' +
+      fontDataUrl +
+      '") format("woff2");font-display:swap;}'
+    document.head.append(localFontStyle)
+    desk.classList.add('has-local-font')
+  } else {
+    desk.classList.remove('has-local-font')
+  }
+}
+
 function applyTheme(packOrId) {
   activeTheme = YiPack.resolve(packOrId)
   desk.classList.remove('theme-xp-luna', 'theme-xp-olive', 'theme-classic-2000')
   desk.classList.add(activeTheme.className)
   for (const [key, val] of Object.entries(activeTheme.tokens)) desk.style.setProperty(key, val)
+  applyLocalFont(activeTheme.font)
 
   const wall = $('wallpaper')
   if (activeTheme.wallpaper) {
@@ -687,7 +721,7 @@ function applyTheme(packOrId) {
   $('startLabel').textContent = activeTheme.labels.start
   $('imTitle').textContent = activeTheme.labels.imTitle
   $('bookTitle').textContent = activeTheme.labels.bookTitle
-  $('bookurl').value = activeTheme.labels.bookUrl
+  if (activeBookPage === 'guest') $('bookurl').value = activeTheme.labels.bookUrl
 
   desk.querySelectorAll('i[data-glyph]').forEach((node) => renderGlyph(node, node.dataset.glyph))
   profiles()
@@ -758,7 +792,6 @@ $('screen').addEventListener('drop', async (e) => {
   if (file) await loadPackFile(file)
 })
 
-const imePool = ['的', '了', '在', '是', '我', '有', '和', '就', '不', '人', '都', '一', '上', '也', '很', '到', '说', '要', '去', '你', '会', '着', '看', '好']
 function updateAtmosphere(ms, view, ix) {
   const row = ix >= 0 ? film.rows[ix] : null
   const chatPane = panes?.[seat]?.find((p) => p.id === 'chat')
@@ -774,15 +807,13 @@ function updateAtmosphere(ms, view, ix) {
     chatPane?.status === 'visible'
 
   if (isTypingHere) {
-    const chars = Array.from(view.draft)
-    const last = chars[chars.length - 1]
-    if (/[\u4e00-\u9fff]/.test(last)) {
-      const code = last.codePointAt(0) || 0
-      const alts = [0, 5, 11].map((step) => imePool[(code + step) % imePool.length])
-      $('imeComp').textContent = 'pinyin · ' + chars.slice(-4).join('')
+    const composed = MillenniumIme.compose(view.draft)
+    if (composed) {
+      const chars = Array.from(view.draft)
+      $('imeComp').textContent = composed.comp
       const cands = $('imeCands')
       cands.replaceChildren()
-      ;[last, ...alts].forEach((ch, idx) => {
+      composed.candidates.forEach((ch, idx) => {
         cands.append(element('span', idx + 1 + '.' + ch, idx === 0 ? 'first' : ''))
       })
       const r = chatPane.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : chatPane
@@ -834,6 +865,173 @@ function updateAtmosphere(ms, view, ix) {
   cursor.classList.toggle('clicking', clicking)
   cursor.style.transform = 'translate(' + Math.round(cx) + 'px,' + Math.round(cy) + 'px)'
 }
+
+// Classic XP yellow tray notification balloon
+let bubbleTimer = null
+function showBubble(title, body, durationMs = 4200) {
+  $('bubbleTitle').textContent = title
+  $('bubbleBody').textContent = body
+  $('sysBubble').hidden = false
+  clearTimeout(bubbleTimer)
+  if (durationMs > 0) {
+    bubbleTimer = setTimeout(() => {
+      $('sysBubble').hidden = true
+    }, durationMs)
+  }
+}
+$('bubbleClose').onclick = () => {
+  clearTimeout(bubbleTimer)
+  $('sysBubble').hidden = true
+}
+
+// Multi-page offline IE6 browser inside #book
+let activeBookPage = 'guest'
+function setBookPage(page) {
+  const valid = ['guest', 'portal', '403'].includes(page) ? page : 'guest'
+  activeBookPage = valid
+  $('bookPageGuest').hidden = valid !== 'guest'
+  $('bookPagePortal').hidden = valid !== 'portal'
+  $('bookPage403').hidden = valid !== '403'
+  document.querySelectorAll('#ienav button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.page === valid))
+  })
+  if (valid === 'guest') {
+    $('bookurl').value = activeTheme.labels.bookUrl
+    $('ieStatus').textContent = '完成'
+  } else if (valid === 'portal') {
+    $('bookurl').value = 'http://www.qianxi2008.example/index.html'
+    $('ieStatus').textContent = '完成 · 离线门户布景'
+  } else {
+    $('bookurl').value = 'http://class2008.tongxuelu.example/admin/'
+    $('ieStatus').textContent = 'HTTP 403 · 禁止访问'
+  }
+}
+document.querySelectorAll('#ienav button').forEach((b) => {
+  b.onclick = () => setBookPage(b.dataset.page)
+})
+
+// Retro mini music player (千禧听听 2008) with 3 original procedural Web Audio synth tracks
+const DECK_TRACKS = [
+  {
+    title: '01. 操场晚风 (8-Bit 怀旧)',
+    dur: '01:28',
+    tempo: 260,
+    notes: [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 0],
+  },
+  {
+    title: '02. 拨号连接 · 56K 午夜',
+    dur: '01:12',
+    tempo: 220,
+    notes: [392, 440, 523, 659, 587, 523, 440, 392, 330, 392, 440, 523, 440, 392, 330, 0],
+  },
+  {
+    title: '03. 2008 仲夏夜电台',
+    dur: '01:45',
+    tempo: 300,
+    notes: [440, 523, 659, 523, 698, 659, 587, 523, 494, 523, 587, 659, 587, 523, 440, 0],
+  },
+]
+let deckTrack = 0
+let deckPlaying = false
+let deckStep = 0
+let deckTimer = null
+let deckSec = 0
+const deckBars = []
+for (let i = 0; i < 24; i++) {
+  const bar = document.createElement('span')
+  $('deckBars').append(bar)
+  deckBars.push(bar)
+}
+function renderDeckList() {
+  const list = $('deckList')
+  list.replaceChildren()
+  DECK_TRACKS.forEach((tr, idx) => {
+    const b = element('button', '')
+    b.type = 'button'
+    b.setAttribute('aria-current', String(idx === deckTrack))
+    b.append(element('span', tr.title), element('span', tr.dur))
+    b.onclick = () => {
+      deckTrack = idx
+      deckStep = 0
+      deckSec = 0
+      updateDeckUi()
+      if (deckPlaying) startDeckLoop()
+    }
+    list.append(b)
+  })
+}
+function renderSpectrum(seed, active) {
+  deckBars.forEach((bar, i) => {
+    const h = active
+      ? 6 + Math.round((Math.sin(seed * 0.7 + i * 0.55) * 0.5 + 0.5) * 20 + ((i * 7 + seed * 3) % 5))
+      : 4 + ((i * 3) % 4)
+    bar.style.height = Math.min(28, h) + 'px'
+  })
+}
+function updateDeckUi() {
+  const tr = DECK_TRACKS[deckTrack]
+  $('deckTitle').textContent = tr.title
+  $('deckPlay').textContent = deckPlaying ? '❚❚ 暂停' : '▶ 播放'
+  $('deckState').textContent =
+    (deckPlaying ? '正在播放' : '已暂停') + ' · 128kbps 44kHz 立体声'
+  const mm = String(Math.floor(deckSec / 60)).padStart(2, '0')
+  const ss = String(deckSec % 60).padStart(2, '0')
+  $('deckTime').textContent = mm + ':' + ss
+  renderDeckList()
+  renderSpectrum(deckStep, deckPlaying)
+}
+function playDeckNote(freq, durMs) {
+  if (!sound || !audio || !freq) return
+  try {
+    const now = audio.currentTime
+    const osc = audio.createOscillator()
+    const gain = audio.createGain()
+    osc.type = 'triangle'
+    osc.frequency.value = freq
+    gain.gain.setValueAtTime(0.03, now)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durMs / 1000)
+    osc.connect(gain).connect(audio.destination)
+    osc.start(now)
+    osc.stop(now + durMs / 1000 + 0.02)
+  } catch {}
+}
+function startDeckLoop() {
+  clearInterval(deckTimer)
+  const tr = DECK_TRACKS[deckTrack]
+  deckPlaying = true
+  updateDeckUi()
+  deckTimer = setInterval(() => {
+    const freq = tr.notes[deckStep % tr.notes.length]
+    playDeckNote(freq, tr.tempo * 0.85)
+    deckStep++
+    if (deckStep % 4 === 0) deckSec++
+    updateDeckUi()
+  }, tr.tempo)
+}
+function stopDeck(resetTime) {
+  clearInterval(deckTimer)
+  deckPlaying = false
+  if (resetTime) {
+    deckStep = 0
+    deckSec = 0
+  }
+  updateDeckUi()
+}
+$('deckPlay').onclick = () => (deckPlaying ? stopDeck(false) : startDeckLoop())
+$('deckStop').onclick = () => stopDeck(true)
+$('deckPrev').onclick = () => {
+  deckTrack = (deckTrack - 1 + DECK_TRACKS.length) % DECK_TRACKS.length
+  deckStep = 0
+  deckSec = 0
+  deckPlaying ? startDeckLoop() : updateDeckUi()
+}
+$('deckNext').onclick = () => {
+  deckTrack = (deckTrack + 1) % DECK_TRACKS.length
+  deckStep = 0
+  deckSec = 0
+  deckPlaying ? startDeckLoop() : updateDeckUi()
+}
+updateDeckUi()
 
 function setCrt(on) {
   $('screen').classList.toggle('crt', Boolean(on))
@@ -906,6 +1104,16 @@ window.__desktopReplay = {
   setPreset: (id) => loadPreset(id, true),
   openPane: (id) => action(id, 'open'),
   movePane: (id, x, y) => action(id, 'move', x, y),
+  setBookPage,
+  showBubble,
+  setPlayerState: (trackIdx, playingState, sec = 24) => {
+    deckTrack = Math.max(0, Math.min(DECK_TRACKS.length - 1, Number(trackIdx) || 0))
+    deckSec = Math.max(0, Number(sec) || 0)
+    deckStep = deckSec * 3 + 7
+    deckPlaying = Boolean(playingState)
+    clearInterval(deckTimer)
+    updateDeckUi()
+  },
   setCursorVisible: (on) => {
     forceCursor = Boolean(on)
     paint(at)
@@ -925,7 +1133,7 @@ if (initDemo && Object.hasOwn(ExampleScenes, initDemo)) {
   refresh(4)
 }
 const initTheme = qp.get('theme')
-applyTheme(initTheme && Object.hasOwn(YiPack.BUILTINS, initTheme) ? initTheme : 'xp-luna')
+applyTheme(initTheme && Object.hasOwn(YiPack.BUILTIN_THEMES, initTheme) ? initTheme : 'xp-luna')
 if (qp.get('crt') === '1') setCrt(true)
 if (qp.get('focus') === '1') {
   document.body.classList.add('focus')

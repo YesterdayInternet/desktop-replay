@@ -1585,4 +1585,312 @@ body.focus .layout {
   transform: scale(0.86);
 }
 
+/* Multi-page offline IE6 browser (同学录 / 千禧门户 / 403) */
+.ienav {
+  display: flex;
+  gap: 3px;
+  padding: 2px 6px;
+  background: var(--yi-pane-bg);
+  border-bottom: 1px solid #aca899;
+}
+#desktop .ienav button {
+  padding: 2px 9px;
+  font-size: 12px;
+  border: 1px solid #9c9788;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff, #e3e0d3);
+  color: #222;
+}
+#desktop .ienav button[aria-pressed="true"] {
+  background: #ffffff;
+  border-color: #316ac5;
+  color: #0b3c8a;
+  font-weight: 700;
+}
+.ieview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.portal {
+  flex: 1;
+  overflow: auto;
+  background: #ffffff;
+  color: #222;
+  padding: 10px 12px;
+  font: 12px / 1.5 Tahoma, "SimSun", "Songti SC", serif;
+}
+.portal-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #2b6cb0;
+}
+.portal-logo {
+  font-size: 17px;
+  font-weight: 700;
+  color: #0e4a8a;
+  white-space: nowrap;
+}
+.portal-logo b {
+  color: #d9531e;
+}
+.portal-search {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+.portal-search input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+  color: #111;
+  font-size: 12px;
+}
+#desktop .portal-search button {
+  height: 22px;
+  padding: 0 10px;
+  background: linear-gradient(180deg, #fff, #dce7f5);
+  border: 1px solid #7f9db9;
+  color: #111;
+  font-size: 12px;
+}
+.portal-meta {
+  font-size: 11px;
+  color: #666;
+  white-space: nowrap;
+}
+.portal-nav {
+  display: flex;
+  gap: 10px;
+  padding: 5px 8px;
+  margin: 6px 0 8px;
+  background: #eef5fc;
+  border: 1px solid #c5daf0;
+  color: #0e4a8a;
+}
+.portal-nav b {
+  color: #b42412;
+}
+.portal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.portal-grid > div {
+  border: 1px solid #d5e2ef;
+  padding: 7px 9px;
+  background: #fbfdff;
+}
+.portal-grid h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #0e4a8a;
+  border-bottom: 1px dotted #c5daf0;
+  padding-bottom: 2px;
+}
+.portal-grid ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.portal-grid li {
+  margin: 2px 0;
+}
+.err403 {
+  flex: 1;
+  overflow: auto;
+  background: #ffffff;
+  color: #222;
+  padding: 20px 24px;
+  font: 13px / 1.6 Tahoma, "SimSun", "Songti SC", serif;
+}
+.err403 h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #9e1c1c;
+}
+.err403 hr {
+  border: 0;
+  border-top: 1px solid #ccc;
+  margin: 12px 0;
+}
+
+/* Retro mini music player (千禧听听 2008) */
+#desktop .musicdeck {
+  border: 1px solid #163b4d;
+  background: linear-gradient(180deg, #1a3448 0%, #26647a 36%, #194b5b 72%, #20344c 100%);
+  color: #d6f4ff;
+  border-radius: 6px 6px 2px 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(164, 232, 255, 0.35),
+    2px 4px 10px rgba(6, 20, 32, 0.5);
+}
+#desktop .musicdeck .caption {
+  height: 24px;
+  background: linear-gradient(180deg, #2b607a, #173a4f);
+  color: #e4f8ff;
+}
+.deck-screen {
+  margin: 6px 8px 4px;
+  padding: 7px 8px;
+  background: #071822;
+  border: 1px inset #3b7c96;
+  border-radius: 2px;
+}
+.deck-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.deck-time {
+  font: 700 20px / 1 ui-monospace, monospace;
+  color: #6df2ff;
+  text-shadow: 0 0 6px rgba(109, 242, 255, 0.5);
+  min-width: 60px;
+}
+.deck-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.deck-meta b {
+  font-size: 12px;
+  color: #e5fbff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.deck-meta span {
+  font-size: 11px;
+  color: #7cc4d6;
+}
+.deck-bars {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  align-items: end;
+  gap: 2px;
+  height: 30px;
+  padding-top: 2px;
+}
+.deck-bars span {
+  display: block;
+  height: 4px;
+  background: linear-gradient(180deg, #a6ffff 0%, #33d6e6 55%, #167a8f 100%);
+  transition: height 90ms linear;
+}
+.deck-controls {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+#desktop .deck-controls button {
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid #67acc4;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3c869f, #1d5166);
+  color: #eefbff;
+  font-size: 12px;
+}
+#desktop .deck-controls button:hover {
+  background: linear-gradient(180deg, #4fa4bf, #276882);
+  color: #ffffff;
+}
+.deck-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 8px 8px;
+  background: #0b2230;
+  border: 1px inset #367188;
+}
+#desktop .deck-list button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 7px;
+  text-align: left;
+  font-size: 12px;
+  color: #b7e6f2;
+}
+#desktop .deck-list button[aria-current="true"] {
+  background: #1b5770;
+  color: #ffffff;
+  font-weight: 700;
+}
+#desktop .deck-list button:hover {
+  background: #144357;
+  color: #ffffff;
+}
+
+/* Classic XP yellow tray notification balloon */
+#sysBubble {
+  position: absolute;
+  right: 8px;
+  bottom: 36px;
+  z-index: 12;
+  width: 248px;
+  padding: 7px 9px;
+  background: #ffffe1;
+  color: #111111;
+  border: 1px solid #111111;
+  border-radius: 6px;
+  box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.32);
+  font: 12px / 1.45 Tahoma, "SimSun", "Songti SC", serif;
+}
+#sysBubble::after {
+  content: "";
+  position: absolute;
+  right: 22px;
+  bottom: -8px;
+  border: 8px solid transparent;
+  border-top-color: #111111;
+  border-bottom: 0;
+}
+.bubble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+.bubble-head b {
+  color: #0b3c8a;
+}
+#desktop #bubbleClose {
+  width: 16px;
+  height: 16px;
+  line-height: 14px;
+  border: 1px solid #c5c0a0;
+  background: #f5f2d0;
+  color: #333;
+  font: 700 12px / 1 Arial;
+}
+#sysBubble p {
+  margin: 0;
+  color: #222;
+}
+
+/* Unread task flash indicator */
+#desktop [data-task].unread {
+  background: linear-gradient(180deg, #ffbd69, #e57a17 50%, #c85c08);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Optional local bitmap font class (when .yipack / yi-skin supplies font) */
+#desktop.has-local-font {
+  font-family: "YiLocalGrid12", Tahoma, "SimSun", "NSimSun", "Songti SC", serif;
+}
+
+
 

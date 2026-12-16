@@ -139,7 +139,7 @@ const YiPack = (() => {
     'shield',
   ])
   const ALLOWED_PORTRAITS = new Set(['seat0', 'seat1'])
-  const ALLOWED_SOUNDS = new Set(['send', 'receive', 'post'])
+  const ALLOWED_SOUNDS = new Set(['send', 'receive', 'post', 'online', 'system', 'shake'])
   const ALLOWED_LABELS = new Set(['start', 'imTitle', 'bookTitle', 'bookUrl'])
   const ALLOWED_TOP_KEYS = new Set([
     'format',
@@ -149,6 +149,7 @@ const YiPack = (() => {
     'author',
     'base',
     'tokens',
+    'font',
     'wallpaper',
     'icons',
     'portraits',
@@ -158,8 +159,31 @@ const YiPack = (() => {
 
   const SAFE_IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
   const SAFE_AUDIO_DATA_URL = /^data:audio\/(wav|mpeg|ogg|webm);base64,[A-Za-z0-9+/=]+$/
+  const SAFE_FONT_DATA_URL = /^data:(?:font\/woff2|application\/font-woff2);base64,[A-Za-z0-9+/=]+$/
+  const RAW_BASE64 = /^[A-Za-z0-9+/=]+$/
   const UNSAFE_CSS = /(url\s*\(|expression\s*\(|@import|<\/?style|javascript:|behavior\s*:|[;{}])/i
   const CONTROL_CHARS = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u
+
+  const YI_SKIN_ICON_MAP = {
+    pc: 'pc',
+    folder: 'folder',
+    world: 'world',
+    bin: 'trash',
+    trash: 'trash',
+    talk: 'talk',
+    myDocs: 'docs',
+    docs: 'docs',
+    noteFile: 'text',
+    text: 'text',
+    dialLink: 'dial',
+    dial: 'dial',
+    playerApp: 'music',
+    music: 'music',
+    network: 'network',
+    pictures: 'pictures',
+    pad: 'pad',
+    write: 'write',
+  }
 
   const fail = (msg) => {
     throw new Error(msg)
@@ -202,6 +226,13 @@ const YiPack = (() => {
           fail('样式变量值不合法或包含不安全语法：' + k)
         tokens[k] = v.trim()
       }
+    }
+
+    let font = null
+    if (input.font !== undefined && input.font !== null) {
+      if (typeof input.font !== 'string' || !SAFE_FONT_DATA_URL.test(input.font))
+        fail('font 必须是 font/woff2 的 Base64 Data URL（禁止外链）')
+      font = input.font
     }
 
     let wallpaper = null
@@ -261,12 +292,66 @@ const YiPack = (() => {
       author,
       base,
       tokens,
+      font,
       wallpaper,
       icons,
       portraits,
       sounds,
       labels,
     }
+  }
+
+  function toBase64DataUrl(raw, mime, label) {
+    if (typeof raw !== 'string') fail(label + ' 必须是字符串')
+    if (raw.startsWith('data:')) return raw
+    const clean = raw.replace(/\s+/g, '')
+    if (!clean || !RAW_BASE64.test(clean)) fail(label + ' 不是有效的 Base64 数据')
+    return 'data:' + mime + ';base64,' + clean
+  }
+
+  function adaptYiSkin(skin) {
+    if (!isPlainObject(skin) || skin.format !== 'yi-skin/1')
+      fail('不是有效的 yi-skin/1 皮肤包')
+    const out = {
+      format: 'yipack',
+      version: 1,
+      id: typeof skin.id === 'string' && skin.id.trim() ? skin.id.trim() : 'local-yi-skin',
+      name: typeof skin.name === 'string' && skin.name.trim() ? skin.name.trim() : '本地 yi-skin 皮肤',
+      base: typeof skin.base === 'string' && Object.hasOwn(BUILTIN_THEMES, skin.base) ? skin.base : 'xp-luna',
+      icons: {},
+      portraits: {},
+      sounds: {},
+    }
+    if (isPlainObject(skin.grid12) && skin.grid12.woff2) {
+      out.font = toBase64DataUrl(skin.grid12.woff2, 'font/woff2', 'grid12.woff2')
+    }
+    if (isPlainObject(skin.slots)) {
+      for (const [slotKey, entry] of Object.entries(skin.slots)) {
+        const raw = typeof entry === 'string' ? entry : isPlainObject(entry) ? entry.png || entry.webp || entry.data : null
+        if (!raw) continue
+        const mime = isPlainObject(entry) && entry.webp ? 'image/webp' : 'image/png'
+        const dataUrl = toBase64DataUrl(raw, mime, 'slots.' + slotKey)
+        if (slotKey === 'wallpaper') out.wallpaper = dataUrl
+        else if (slotKey === 'headA') out.portraits.seat0 = dataUrl
+        else if (slotKey === 'headB') out.portraits.seat1 = dataUrl
+        else if (Object.hasOwn(YI_SKIN_ICON_MAP, slotKey)) {
+          out.icons[YI_SKIN_ICON_MAP[slotKey]] = dataUrl
+        }
+      }
+    }
+    if (skin.notify) {
+      const raw = typeof skin.notify === 'string' ? skin.notify : isPlainObject(skin.notify) ? skin.notify.wav || skin.notify.data : null
+      if (raw) out.sounds.receive = toBase64DataUrl(raw, 'audio/wav', 'notify')
+    }
+    if (isPlainObject(skin.sounds)) {
+      const soundMap = { online: 'online', system: 'system', login: 'send', shake: 'shake', send: 'send', receive: 'receive', post: 'post' }
+      for (const [k, entry] of Object.entries(skin.sounds)) {
+        if (!Object.hasOwn(soundMap, k)) continue
+        const raw = typeof entry === 'string' ? entry : isPlainObject(entry) ? entry.wav || entry.data : null
+        if (raw) out.sounds[soundMap[k]] = toBase64DataUrl(raw, 'audio/wav', 'sounds.' + k)
+      }
+    }
+    return validate(out)
   }
 
   function resolve(packOrThemeId) {
@@ -281,6 +366,7 @@ const YiPack = (() => {
         className: preset.className,
         isCustom: false,
         tokens: { ...preset.tokens },
+        font: null,
         wallpaper: null,
         icons: {},
         portraits: {},
@@ -288,7 +374,10 @@ const YiPack = (() => {
         labels: { ...preset.labels },
       }
     }
-    const clean = validate(packOrThemeId)
+    const clean =
+      isPlainObject(packOrThemeId) && packOrThemeId.format === 'yi-skin/1'
+        ? adaptYiSkin(packOrThemeId)
+        : validate(packOrThemeId)
     const preset = BUILTIN_THEMES[clean.base]
     return {
       id: clean.id,
@@ -298,6 +387,7 @@ const YiPack = (() => {
       className: preset.className,
       isCustom: true,
       tokens: { ...preset.tokens, ...clean.tokens },
+      font: clean.font,
       wallpaper: clean.wallpaper,
       icons: { ...clean.icons },
       portraits: { ...clean.portraits },
@@ -324,7 +414,7 @@ const YiPack = (() => {
     }
   }
 
-  return { MAX_BYTES, BUILTIN_THEMES, validate, resolve, createTemplate }
+  return { MAX_BYTES, BUILTIN_THEMES, validate, adaptYiSkin, resolve, createTemplate }
 })()
 
 if (typeof module !== 'undefined') module.exports = YiPack
