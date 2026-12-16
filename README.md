@@ -11,7 +11,7 @@
 
 [**打开两台电脑，亲手试试**](https://yesterdayinternet.github.io/desktop-replay/)　·　[**直达《深夜乱码 · 2008》怪谈 Demo**](https://yesterdayinternet.github.io/desktop-replay/?demo=folklore&crt=1)　·　[下载单文件离线版](https://github.com/YesterdayInternet/desktop-replay/releases/latest/download/desktop-replay.html)　·　[聊聊你的上网记忆](https://github.com/YesterdayInternet/desktop-replay/discussions)
 
-![10 秒实机动态演示：《深夜乱码 · 2008》怪谈剧本，CRT 显示器扫描线、浮动 2008 拼音候选条、XP 鼠标轨迹滑向发送并点击、以及打完又删掉的瞬间。](preview-demo.webp)
+![10 秒实机动态演示：《深夜乱码 · 2008》怪谈剧本，真实 2008 拼音候选条、XP 鼠标轨迹滑向发送并点击、以及打完又删掉的瞬间。](preview-demo.webp)
 
 ![实机界面总览：左侧《深夜乱码 · 2008》双视角桌面，真实 2008 拼音候选条，内置「千禧转码器」正把聊天窗里的真实 GBK 乱码还原为“门外不是我，快锁好房门！”。](preview.webp)
 

@@ -1464,15 +1464,15 @@ body.focus .layout {
   background:
     repeating-linear-gradient(
       0deg,
-      rgba(0, 0, 0, 0.14) 0px,
-      rgba(0, 0, 0, 0.14) 1px,
+      rgba(0, 0, 0, 0.045) 0px,
+      rgba(0, 0, 0, 0.045) 1px,
       transparent 1px,
-      transparent 3px
+      transparent 2px
     ),
-    radial-gradient(circle at 50% 50%, transparent 64%, rgba(0, 12, 24, 0.34) 100%);
+    radial-gradient(circle at 50% 50%, transparent 72%, rgba(0, 10, 22, 0.2) 100%);
 }
 #screen.crt #desktop {
-  filter: contrast(1.06) saturate(1.08);
+  filter: contrast(1.03) saturate(1.05);
 }
 
 /* Built-in Millennium Transcoder mini-app */
