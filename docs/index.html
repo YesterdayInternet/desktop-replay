@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="一句打完又删掉的话，在另一台电脑上是什么样？用两个视角演一段旧互联网往事。免费、开源、无需登录。">
+<title>桌面重演 · 昨日互联网</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="bar"><div class="brand"><svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true"><path fill="#b2e7d3" d="M1 1H33V25H21V28H28V31H6V28H13V25H1Z"/><path fill="#132532" d="M4 4H30V20H4Z"/><path fill="#ffbc79" d="M7 7H10V10H13V13H10V16H7V13H10V10H7ZM15 14H23V16H15Z"/></svg>昨日互联网<span>桌面重演</span></div>
+<nav><button id="import">导入剧本</button><input type="file" id="file" accept=".json" hidden><button id="export">导出 JSON</button><a href="https://github.com/YesterdayInternet/desktop-replay" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></div></header>
+<main>
+<div class="intro"><div><small>DESKTOP REPLAY　/　01</small><h1 id="title"></h1></div><p>试试切换视角，看看哪句话只留在了自己的电脑上。</p></div>
+<div class="layout">
+<section class="monitor" aria-label="两台电脑">
+<div class="rail"><span>电脑视角</span><div id="roles"><button id="first"></button><button id="second"></button></div><button id="sound" aria-pressed="false">声音关</button><button id="wide">只看桌面</button></div>
+<div id="screen">
+<div id="desktop">
+<div class="shortcuts" id="shortcuts"></div>
+<section class="pane" id="book"><div class="caption"><strong>同学录 · 班级留言</strong></div><div class="paper"><h2>毕业纪念册</h2><div id="posts"></div></div></section>
+<section class="pane" id="files"><div class="caption"><strong id="folder">我的电脑</strong></div><div class="menuline">文件(F)　编辑(E)　查看(V)　收藏(A)　工具(T)　帮助(H)</div><div id="folderlist"></div></section>
+<section class="pane im" id="buddies">
+<div class="caption"><strong>夏日传讯 2008</strong></div>
+<div id="profile"><div id="myface"></div><div><b id="me"></b>　<span class="sun">☀</span><br><span>今天也是晴天…</span><div class="badges" id="badges"></div></div></div>
+<input id="lookup" placeholder="查找好友…" aria-label="查找好友">
+<div class="railbox"><aside id="shortbar"></aside><div id="friends"><button id="group">▼　我的好友 [1/5]</button><button id="friend" data-open="chat"><span id="tiny"></span><span id="buddy"></span></button><div id="away"></div><button data-open="book">▶　高中同学 [1/32]</button><div class="closedgroup">▶　家人 [0/3]</div><div class="closedgroup">▶　陌生人 [0/1]</div><div class="closedgroup">▶　黑名单</div></div></div>
+<div class="imfoot"><button id="listMenu">菜单</button><button id="find">查找</button><button data-open="book">同学录</button></div>
+</section>
+<section class="pane im" id="chat"><div class="caption"><strong id="other"></strong></div>
+<div id="toolbar"></div>
+<div class="conversation"><div class="leftchat"><div class="buddy"><div id="portrait"></div><div><strong id="nick"></strong>　<span id="signature"></span></div></div>
+<div class="logbox"><div class="history" id="messages"></div><div class="scroll"><button aria-label="向上翻记录" id="up">▲</button><div id="track"><button id="thumb" aria-label="拖动聊天记录">≡</button></div><button id="down" aria-label="向下翻记录">▼</button></div></div><div class="ink"><span id="format"></span><button id="transcript">聊天记录</button></div>
+<div id="draft" tabindex="0" role="button" title="点击改写台词或添加一句" aria-label="改写输入框"></div></div>
+<div class="avatars"><div>▼　对方形象</div><div id="look"></div><div>▼　我的形象</div><div id="self"></div></div></div>
+<div class="foot"><span>查看聊天记录请点击工具条右侧按钮</span><button data-do="close">关闭(C)</button><button id="next" title="将这句草稿改为发送，或新写一句">发送(S)</button></div>
+</section>
+<div id="language" title="输入法状态条（场景道具）"><span>CH</span><b>中</b> 简体拼音　<span>月</span>　。，　▦　⌄</div>
+<div id="launcher" hidden><strong id="user"></strong><div id="programs"></div><button id="hideStart">收起菜单</button></div>
+<div id="task"><button id="start"><i></i>开始</button><div id="quick"></div><button data-task="chat">夏日传讯</button><button data-task="book">同学录</button><button data-task="files">我的电脑</button><button data-task="buddies">我的好友</button><div id="tray"></div><time id="clock"></time></div>
+</div></div>
+<div class="transport"><button id="back" title="从头播放" aria-label="从头播放">↺</button><button id="play">播放</button><span id="position"></span><input type="range" id="seek" aria-label="时间轴，单位毫秒" min="0" step="1" value="0"><span id="length"></span></div>
+</section>
+<section class="edit"><div class="head"><h2>动作台本</h2><button id="settings">改片名和人名</button><button id="reset">还原</button></div>
+<div id="lines"></div>
+<div class="bottom"><button id="add">＋ 添加一行</button><span id="count"></span></div>
+</section></div>
+<footer><span>数据留在当前页面，刷新前请导出剧本。</span><a href="https://github.com/YesterdayInternet/desktop-replay/issues" target="_blank" rel="noopener noreferrer">你还记得哪些上网细节？一起聊聊 ↗</a></footer>
+<output id="notice" role="status"></output>
+</main>
+<dialog id="editor"><form id="form"><h2 id="editing"></h2><div id="fields"></div><div class="actions"><button type="button" id="remove">删除</button><button type="button" id="cancel">取消</button><button id="ok">保存</button></div><output id="error" role="alert"></output></form></dialog>
+<script src="replay.js"></script><script src="example.js"></script><script src="art.js"></script><script src="app.js"></script>
+</body></html>

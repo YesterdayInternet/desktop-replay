@@ -1,0 +1,16 @@
+name: 我还记得这个细节
+description: 分享当年你用电脑时的一次操作，或者一个想演出来的瞬间。
+title: "[回忆] "
+body:
+  - type: textarea
+    id: scene
+    attributes:
+      label: 当时你做了什么，电脑怎么回应？
+      description: 年份和版本不确定也没关系。请勿贴私人聊天记录或原厂素材。
+      placeholder: 我记得网吧那台机器，刚拨上号的时候……
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: 放进这个小工具，你希望它出现在哪一刻？

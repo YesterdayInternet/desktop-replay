@@ -1,0 +1,10 @@
+name: 复现问题或提出改进
+description: 说说在哪一秒看到了什么、你期待什么。
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤、当前结果和期望结果
+      description: 请使用虚构示例，附浏览器版本和时间点。不要带上任何个人信息。
+    validations:
+      required: true

@@ -1,0 +1,613 @@
+'use strict'
+const $ = (id) => document.getElementById(id)
+function element(tag, text, cls) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  if (cls) node.className = cls
+  return node
+}
+const clear = () => structuredClone(SummerScene)
+let scene = clear(),
+  film,
+  seat = 0,
+  at = 0,
+  playing = false,
+  lastFrame,
+  animation,
+  timer,
+  edited = false
+let audio,
+  sound = false,
+  panes,
+  seen = '',
+  current = -1
+const kinds = { send: '发送', erase: '打完删掉', post: '留言' }
+const seconds = (t) => (t / 1000).toFixed(1) + 's'
+const time = (t) =>
+  '21:' +
+  String(Math.floor(t / 60000)).padStart(2, '0') +
+  ':' +
+  String(Math.floor(t / 1000) % 60).padStart(2, '0')
+function notify(text) {
+  $('notice').textContent = text
+  clearTimeout(timer)
+  timer = setTimeout(() => ($('notice').textContent = ''), 3200)
+}
+
+// Only the fixed, locally drawn shapes below are inserted as SVG markup.
+const desk = $('desktop')
+desk.insertAdjacentHTML('afterbegin', sprites() + gradients)
+desk.prepend(meadow())
+function glyph(name, size = 16) {
+  const n = element('i', '')
+  n.style.width = n.style.height = size + 'px'
+  const shape = Object.hasOwn(shapes, name) ? shapes[name] : null
+  n.innerHTML = shape
+    ? '<svg width="100%" height="100%" stroke="#395274" viewBox="0 0 36 36">' + shape + '</svg>'
+    : '<svg width="100%" height="100%"><use href="#g-' + name + '"/></svg>'
+  return n
+}
+function fit() {
+  desk.style.transform = 'scale(' + $('screen').clientWidth / 1024 + ')'
+}
+new ResizeObserver(fit).observe($('screen'))
+fit()
+const shortcuts = [
+  ['docs', '我的文档'],
+  ['pc', '我的电脑'],
+  ['network', '网上邻居'],
+  ['trash', '回收站'],
+  ['world', '网上冲浪', 'book'],
+  ['talk', '夏日传讯', 'buddies'],
+  ['music', '音乐收藏'],
+  ['dial', '宽带连接'],
+  ['pictures', '毕业照片'],
+  ['pad', '同学录', 'book'],
+  ['text', '新建 文本文档'],
+  ['folder', '下载的文件'],
+]
+function openFolder(name) {
+  $('folder').textContent = name
+  const area = $('folderlist')
+  area.replaceChildren()
+  if (name === '我的电脑') {
+    for (const [icon, label] of [
+      ['drive', '本地磁盘 (C:)'],
+      ['drive', '本地磁盘 (D:)'],
+      ['cd', '光盘驱动器 (E:)'],
+      ['docs', '我的文档'],
+    ]) {
+      const b = element('button', label)
+      b.prepend(glyph(icon, 32))
+      b.onclick = () => openFolder(label)
+      area.append(b)
+    }
+  } else if (name === '宽带连接') area.textContent = '宽带连接　已连接　　速度 100.0 Mbps（模拟）'
+  else if (name === '网上邻居')
+    area.textContent = scene.people.join(' 的电脑　　　　　') + ' 的电脑'
+  else if (name === '新建 文本文档') area.textContent = '最后一页，拿铅笔涂一下。'
+  else if (name === '我的文档' || name.startsWith('本地磁盘')) {
+    const b = element('button', '同学录')
+    b.prepend(glyph('pad', 32))
+    b.onclick = () => action('book', 'open')
+    area.append(b)
+  } else area.textContent = '此文件夹为空。'
+  action('files', 'open')
+}
+for (const [icon, name, target] of shortcuts) {
+  const b = element('button', ''),
+    caption = element('span', name)
+  const g = glyph(icon, 32)
+  if (target || icon === 'dial') g.className = 'link'
+  b.append(g, caption)
+  b.title = name
+  const open = () => (target ? action(target, 'open') : openFolder(name))
+  b.ondblclick = open
+  b.onclick = (e) => {
+    if (!e.detail || e.pointerType === 'touch') open()
+  }
+  $('shortcuts').append(b)
+  if (['docs', 'pc', 'talk', 'pad', 'dial'].includes(icon)) {
+    const item = element('button', name)
+    item.prepend(glyph(icon, 24))
+    item.onclick = () => {
+      open()
+      $('launcher').hidden = true
+    }
+    $('programs').append(item)
+  }
+}
+for (const [id, icons, size] of [
+  ['badges', ['world', 'mail', 'music', 'gift', 'house'], 15],
+  ['shortbar', ['person', 'game', 'house', 'calendar', 'mail', 'music', 'pad'], 22],
+  ['toolbar', ['video', 'phone', 'folder', 'image', 'music', 'gift', 'game'], 27],
+  ['format', ['write', 'bell', 'music', 'image', 'cut', 'paste'], 16],
+  ['tray', ['speaker', 'shield', 'network', 'talk'], 17],
+]) {
+  for (const icon of icons) $(id).append(glyph(icon, size))
+}
+for (const [key, label] of [
+  ['desktop', '显示桌面'],
+  ['world', '同学录'],
+  ['talk', '好友列表'],
+]) {
+  const b = element('button', '')
+  b.title = label
+  b.setAttribute('aria-label', label)
+  b.append(glyph(key))
+  b.onclick = () => {
+    if (key !== 'desktop') return action(key === 'talk' ? 'buddies' : 'book', 'open')
+    const list = panes[seat]
+    if (list.some((p) => p.status === 'visible')) {
+      for (const p of list) if (p.status === 'visible') action(p.id, 'minimize')
+    } else for (const p of list) if (p.status === 'minimized') action(p.id, 'open')
+  }
+  $('quick').append(b)
+}
+for (const [id, key] of [
+  ['chat', 'talk'],
+  ['book', 'pad'],
+  ['buddies', 'person'],
+  ['files', 'pc'],
+]) {
+  document.querySelector('[data-task="' + id + '"]').prepend(glyph(key))
+  $(id).querySelector('.caption').prepend(glyph(key))
+}
+function toggleStart() {
+  $('launcher').hidden = !$('launcher').hidden
+}
+$('start').onclick = $('hideStart').onclick = toggleStart
+desk.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('#launcher,#start')) $('launcher').hidden = true
+})
+$('listMenu').onclick = () => ($('launcher').hidden = false)
+$('find').onclick = () => $('lookup').focus()
+$('group').onclick = () => {
+  $('away').hidden = !$('away').hidden
+  $('friend').hidden = $('away').hidden
+  $('group').textContent = ($('away').hidden ? '▶' : '▼') + '　我的好友 [1/5]'
+}
+$('lookup').oninput = () => {
+  const filter = $('lookup').value.trim()
+  $('friend').hidden = !scene.people[1 - seat].includes(filter)
+  $('away').hidden = false
+  for (const el of $('away').children) el.hidden = !el.textContent.includes(filter)
+}
+for (const [name, icon] of [
+  ['風の记忆', 'pictures'],
+  ['小月亮', 'person'],
+  ['蓝色星期五', 'music'],
+  ['木头人', 'game'],
+]) {
+  const p = element('div', name)
+  p.prepend(glyph(icon, 20))
+  $('away').append(p)
+}
+$('transcript').onclick = () => {
+  pause()
+  $('messages').scrollTop = 0
+}
+function profiles() {
+  for (const [id, actor] of [
+    ['look', 1 - seat],
+    ['self', seat],
+    ['portrait', 1 - seat],
+    ['tiny', 1 - seat],
+    ['myface', seat],
+  ]) {
+    $(id).replaceChildren(portrait(Boolean(actor)))
+  }
+  $('user').textContent = $('me').textContent = scene.people[seat]
+  $('buddy').textContent = scene.people[1 - seat]
+  $('lookup').value = ''
+  $('lookup').oninput()
+  $('signature').textContent = seat ? '风吹过操场的夏天' : '今天也是晴天…'
+  document.querySelector('[data-task="chat"]').lastChild.textContent = scene.people[1 - seat]
+}
+function action(id, kind, x, y) {
+  panes[seat] = DesktopReplay.move(panes[seat], id, kind, x, y, { w: 1024, h: 738 })
+  place()
+}
+function place() {
+  const list = panes[seat],
+    top = list.findLast((p) => p.status === 'visible')
+  list.forEach((p, i) => {
+    const node = $(p.id),
+      task = document.querySelector('[data-task="' + p.id + '"]')
+    node.hidden = p.status !== 'visible'
+    task.hidden = p.status === 'closed'
+    task.setAttribute('aria-pressed', String(p === top))
+    const r = p.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : p
+    Object.assign(node.style, {
+      zIndex: i + 1,
+      left: r.x + 'px',
+      top: r.y + 'px',
+      width: r.w + 'px',
+      height: r.h + 'px',
+    })
+  })
+}
+document
+  .querySelectorAll('[data-open]')
+  .forEach((b) => (b.onclick = () => action(b.dataset.open, 'open')))
+document
+  .querySelectorAll('[data-task]')
+  .forEach((b) => (b.onclick = () => action(b.dataset.task, 'task')))
+for (const id of ['chat', 'book', 'files', 'buddies']) {
+  const pane = $(id),
+    bar = pane.querySelector('.caption')
+  for (const [label, glyph, kind] of [
+    ['最小化', '−', 'minimize'],
+    ['最大化或还原', '□', 'zoom'],
+    ['关闭', '×', 'close'],
+  ]) {
+    const b = element('button', glyph)
+    b.title = label
+    b.setAttribute('aria-label', label)
+    b.onclick = () => action(id, kind)
+    bar.append(b)
+  }
+  pane.onpointerdown = () => action(id, 'focus')
+  bar.ondblclick = (e) => {
+    if (!e.target.closest('button')) action(id, 'zoom')
+  }
+  bar.onpointerdown = (e) => {
+    if (e.target.closest('button') || e.button !== 0) return
+    const p = panes[seat].find((w) => w.id === id),
+      scale = 1024 / $('desktop').getBoundingClientRect().width
+    bar.setPointerCapture(e.pointerId)
+    bar.onpointermove = (m) =>
+      action(
+        id,
+        'move',
+        p.x + (m.clientX - e.clientX) * scale,
+        p.y + (m.clientY - e.clientY) * scale,
+      )
+    bar.onlostpointercapture = () => {
+      bar.onpointermove = null
+    }
+  }
+}
+document.querySelector('[data-do="close"]').onclick = () => action('chat', 'close')
+function layout() {
+  panes = [0, 1].map(() => [
+    { id: 'book', x: 126, y: 82, w: 590, h: 419, status: 'minimized' },
+    { id: 'files', x: 96, y: 105, w: 614, h: 428, status: 'closed' },
+    { id: 'buddies', x: 802, y: 42, w: 206, h: 577, status: 'visible' },
+    { id: 'chat', x: 203, y: 119, w: 555, h: 445, status: 'visible' },
+  ])
+}
+// A manual change of viewpoint never sends a message or changes the clock.
+function setSeat(id) {
+  seat = id
+  $('first').setAttribute('aria-pressed', String(!seat))
+  $('second').setAttribute('aria-pressed', String(!!seat))
+  $('other').textContent = '夏日传讯　·　与 ' + scene.people[1 - id] + ' 聊天中'
+  $('nick').textContent = scene.people[1 - id]
+  profiles()
+  place()
+  seen = ''
+  paint(at)
+}
+// Only rebuild history when the visible message count or viewpoint changes.
+// refresh() invalidates this cache after editing a line.
+function paint(ms) {
+  at = Math.max(0, Math.min(film.duration, Math.round(ms)))
+  const view = film.seek(seat, at)
+  const signature = seat + '-' + view.entries.length
+  if (seen !== signature) {
+    seen = signature
+    const history = $('messages'),
+      posts = $('posts')
+    history.replaceChildren()
+    posts.replaceChildren()
+    for (const e of view.entries) {
+      const header = scene.people[e.actor] + '  2008-6-28 ' + time(e.at)
+      if (e.kind === 'post') posts.append(element('strong', header), element('p', e.text))
+      else
+        history.append(
+          element('span', header, e.actor === seat ? 'mine' : 'them'),
+          element('p', e.text),
+        )
+    }
+    if (!posts.children.length) posts.append(element('p', '还没有留言。'))
+    history.scrollTop = history.scrollHeight
+    updateThumb()
+  }
+  if ($('draft').textContent !== view.draft) {
+    $('draft').textContent = view.draft
+    $('draft').scrollTop = $('draft').scrollHeight
+  }
+  $('clock').textContent = time(at).slice(0, 5)
+  $('position').textContent = seconds(at)
+  $('seek').value = at
+  const ix = film.rows.findLastIndex((r) => r.start <= at)
+  if (ix !== current) {
+    current = ix
+    if (playing) action(film.rows[ix].kind === 'post' ? 'book' : 'chat', 'open')
+    const list = $('lines')
+    Array.from(list.children).forEach((row, i) => row.classList.toggle('active', i === ix))
+    const active = list.children[ix]
+    if (active) {
+      const y = active.getBoundingClientRect().top - list.getBoundingClientRect().top
+      if (y < 0 || y + active.offsetHeight > list.clientHeight) list.scrollTop += y
+    }
+  }
+}
+function pause() {
+  playing = false
+  cancelAnimationFrame(animation)
+  $('play').textContent = at === film.duration ? '重播' : '播放'
+}
+function play() {
+  if (playing) {
+    pause()
+    return
+  }
+  if (at === film.duration) paint(0)
+  action(film.rows[current].kind === 'post' ? 'book' : 'chat', 'open')
+  lastFrame = performance.now() - at
+  playing = true
+  $('play').textContent = '暂停'
+  function tick(now) {
+    const t = now - lastFrame
+    if (sound && audio) {
+      for (const r of film.rows)
+        if (r.kind === 'send' && r.end > at && r.end <= Math.round(t)) {
+          const tone = audio.createOscillator(),
+            gain = audio.createGain(),
+            start = audio.currentTime
+          tone.frequency.value = r.actor === seat ? 465 : 765
+          gain.gain.setValueAtTime(0.055, start)
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.23)
+          tone.connect(gain).connect(audio.destination)
+          tone.start()
+          tone.stop(start + 0.24)
+        }
+    }
+    paint(t)
+    if (at >= film.duration) pause()
+    else animation = requestAnimationFrame(tick)
+  }
+  animation = requestAnimationFrame(tick)
+}
+function jump(i) {
+  const r = film.rows[i]
+  pause()
+  setSeat(r.actor)
+  action(r.kind === 'post' ? 'book' : 'chat', 'open')
+  paint(r.kind === 'erase' ? r.peak : r.end)
+  pause()
+}
+function refresh(index) {
+  film = DesktopReplay.compile(scene)
+  $('title').textContent = scene.title
+  $('first').textContent = scene.people[0]
+  $('second').textContent = scene.people[1]
+  $('seek').max = film.duration
+  $('length').textContent = seconds(film.duration)
+  $('count').textContent = scene.lines.length + ' / 40'
+  $('add').disabled = scene.lines.length >= 40
+  $('lines').replaceChildren()
+  scene.lines.forEach((line, i) => {
+    const row = element('div', '', 'row ' + line.kind)
+    const go = element('button', '', 'jump')
+    go.title = '定位到这一行'
+    const meta = element('div', '')
+    meta.append(
+      element('span', seconds(film.rows[i].start), 'stamp'),
+      element('span', scene.people[line.actor], 'who'),
+      element('span', kinds[line.kind], 'kind'),
+    )
+    go.append(meta, element('p', line.text))
+    go.onclick = () => jump(i)
+    const edit = element('button', '改写', 'change')
+    edit.setAttribute('aria-label', '改写第 ' + (i + 1) + ' 行')
+    edit.onclick = () => editor(i)
+    row.append(go, edit)
+    $('lines').append(row)
+  })
+  current = -1
+  seen = ''
+  if (index === null) {
+    paint(0)
+    setSeat(0)
+    pause()
+  } else jump(index)
+}
+function editor(index) {
+  pause()
+  const settings = index === -1,
+    add = index === scene.lines.length
+  const line = scene.lines[index] ?? { actor: seat, text: '', hold: 800, kind: 'send' }
+  const box = $('editor'),
+    fields = $('fields')
+  fields.replaceChildren()
+  $('error').textContent = ''
+  $('editing').textContent = settings
+    ? '片名和人名'
+    : add
+      ? '添加一行'
+      : '改写第 ' + (index + 1) + ' 行'
+  function field(key, label, value, options) {
+    const wrap = element('label', label),
+      control = document.createElement(options ? 'select' : 'input')
+    control.name = key
+    control.id = 'field-' + key
+    if (options) for (const [id, name] of Object.entries(options)) control.add(new Option(name, id))
+    if (key === 'hold') {
+      control.type = 'number'
+      control.min = 0
+      control.max = 5000
+    }
+    control.required = true
+    control.value = value
+    wrap.append(control)
+    fields.append(wrap)
+  }
+  if (settings) {
+    field('title', '片名', scene.title)
+    scene.people.forEach((name, i) => field('name' + i, '角色 ' + (i + 1), name))
+  } else {
+    field('actor', '谁在操作', line.actor, scene.people)
+    field('kind', '动作', line.kind, kinds)
+    field('text', '内容（最多 60 字）', line.text)
+    field('hold', '停顿毫秒数（0–5000）', line.hold)
+  }
+  function save(next, idx) {
+    try {
+      DesktopReplay.compile(next)
+    } catch (e) {
+      $('error').textContent = e.message
+      return
+    }
+    scene = next
+    edited = true
+    box.close()
+    refresh(idx)
+  }
+  $('form').onsubmit = (e) => {
+    e.preventDefault()
+    const next = structuredClone(scene),
+      data = Object.fromEntries(new FormData(e.target))
+    if (settings) {
+      next.title = data.title
+      next.people = [data.name0, data.name1]
+      save(next, current)
+    } else {
+      next.lines[index] = { actor: +data.actor, kind: data.kind, text: data.text, hold: +data.hold }
+      save(next, index)
+    }
+  }
+  $('remove').hidden = settings || add || scene.lines.length === 1
+  $('remove').onclick = () => {
+    const next = structuredClone(scene)
+    next.lines.splice(index, 1)
+    save(next, Math.min(index, next.lines.length - 1))
+  }
+  box.showModal()
+  if (!settings) $('field-text').select()
+}
+$('cancel').onclick = () => $('editor').close()
+$('add').onclick = () => editor(scene.lines.length)
+$('settings').onclick = () => editor(-1)
+$('first').onclick = () => setSeat(0)
+$('second').onclick = () => setSeat(1)
+$('play').onclick = play
+$('back').onclick = () => {
+  pause()
+  paint(0)
+  play()
+}
+function compose(send) {
+  const existing =
+    film.rows[current].actor === seat &&
+    film.rows[current].kind === 'erase' &&
+    $('draft').textContent
+  if (!existing && scene.lines.length >= 40) return notify('动作已满，请先删除一行')
+  editor(existing ? current : scene.lines.length)
+  if (send) $('field-kind').value = 'send'
+}
+$('next').onclick = () => compose(true)
+$('draft').onclick = () => compose(false)
+$('seek').oninput = (e) => {
+  paint(+e.target.value)
+  pause()
+}
+$('sound').onclick = async () => {
+  try {
+    audio ??= new AudioContext()
+    await audio.resume()
+    sound = !sound
+    $('sound').textContent = sound ? '声音开' : '声音关'
+    $('sound').setAttribute('aria-pressed', String(sound))
+  } catch {
+    notify('当前浏览器不支持声音')
+  }
+}
+$('wide').onclick = () => {
+  const focus = document.body.classList.toggle('focus')
+  $('wide').textContent = focus ? '返回编辑' : '只看桌面'
+}
+$('draft').onkeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    compose(false)
+  }
+}
+const logArea = $('messages')
+function updateThumb() {
+  const h = $('track').clientHeight
+  const size = Math.max(18, (h * logArea.clientHeight) / Math.max(1, logArea.scrollHeight))
+  $('thumb').style.height = size + 'px'
+  $('thumb').style.top =
+    ((h - size) * logArea.scrollTop) / Math.max(1, logArea.scrollHeight - logArea.clientHeight) +
+    'px'
+}
+logArea.onscroll = updateThumb
+new ResizeObserver(updateThumb).observe(logArea)
+$('up').onclick = () => {
+  logArea.scrollTop -= 40
+}
+$('down').onclick = () => {
+  logArea.scrollTop += 40
+}
+$('thumb').onpointerdown = (e) => {
+  const initial = logArea.scrollTop
+  $('thumb').setPointerCapture(e.pointerId)
+  $('thumb').onpointermove = (m) => {
+    logArea.scrollTop =
+      initial +
+      ((m.clientY - e.clientY) * (logArea.scrollHeight - logArea.clientHeight)) /
+        Math.max(
+          1,
+          $('track').getBoundingClientRect().height - $('thumb').getBoundingClientRect().height,
+        )
+  }
+  $('thumb').onlostpointercapture = () => {
+    $('thumb').onpointermove = null
+  }
+}
+const replaceable = () => !edited || confirm('这会替换当前剧本。未导出的修改将丢失，继续吗？')
+$('reset').onclick = () => {
+  if (!replaceable()) return
+  scene = clear()
+  edited = false
+  layout()
+  refresh(4)
+}
+$('export').onclick = () => {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(scene, null, 2)], { type: 'application/json' }),
+  )
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'desktop-replay.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+  notify('已请求下载剧本，包含两个角色的全部草稿。')
+}
+$('import').onclick = () => {
+  pause()
+  $('file').click()
+}
+$('file').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  if (!file) return
+  try {
+    if (file.size > 65536) throw Error('剧本不能超过 64 KiB')
+    const next = JSON.parse(await file.text())
+    DesktopReplay.compile(next)
+    if (!replaceable()) return
+    scene = next
+    edited = false
+    layout()
+    refresh(null)
+    notify('已导入，从头播放即可预览。')
+  } catch (err) {
+    notify(err instanceof SyntaxError ? '文件不是有效 JSON' : err.message)
+  }
+}
+layout()
+refresh(4)
