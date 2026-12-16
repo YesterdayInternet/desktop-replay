@@ -211,7 +211,6 @@ h2 {
   user-select: none;
   color-scheme: light;
   font: var(--yi-font);
-  -webkit-font-smoothing: none;
 }
 #desktop > canvas,
 #wallpaper {
