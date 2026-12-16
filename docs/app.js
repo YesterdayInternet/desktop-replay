@@ -814,8 +814,8 @@ function updateAtmosphere(ms, view, ix) {
       cy = bRect.y + bRect.h * 0.48
       clicking = Math.abs(ms - row.end) < 150
     } else {
-      const draftX = cRect.x + 120 + Math.min(view.draft.length * 8, 160)
-      const draftY = cRect.y + cRect.h - 86
+      const draftX = cRect.x + 148
+      const draftY = cRect.y + cRect.h - 78
       const sendX = cRect.x + cRect.w - 46
       const sendY = cRect.y + cRect.h - 18
       if (row.kind === 'send' && ms > row.peak && row.end > row.peak) {
