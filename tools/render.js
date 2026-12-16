@@ -1,6 +1,6 @@
 // Zero-dependency deterministic renderer (Node 22+ built-in WebSocket + local Chrome CDP + ffmpeg).
 // Usage:
-//   node tools/render.js --mode shots                     # Refresh preview.png & preview-skins.png
+//   node tools/render.js --mode shots                     # Refresh crisp 2x preview.png & 1:1 preview-skins.png
 //   node tools/render.js --mode gif --out preview-demo.gif
 //   node tools/render.js --mode mp4 --demo folklore --crt 1 --out dist/demo.mp4
 'use strict'
@@ -18,8 +18,8 @@ function parseArgs(argv) {
     mode: 'mp4',
     demo: 'folklore',
     theme: 'xp-luna',
-    crt: true,
-    fps: 15,
+    crt: false,
+    fps: 10,
     seat: 0,
     start: 0,
     end: 0,
@@ -32,7 +32,7 @@ function parseArgs(argv) {
     else if (a === '--demo' && v) { opts.demo = v; i++ }
     else if (a === '--theme' && v) { opts.theme = v; i++ }
     else if (a === '--crt' && v) { opts.crt = v !== '0' && v !== 'false'; i++ }
-    else if (a === '--fps' && v) { opts.fps = Math.max(4, Math.min(30, Number(v) || 15)); i++ }
+    else if (a === '--fps' && v) { opts.fps = Math.max(4, Math.min(30, Number(v) || 10)); i++ }
     else if (a === '--seat' && v) { opts.seat = Number(v) ? 1 : 0; i++ }
     else if (a === '--start' && v) { opts.start = Math.max(0, Number(v) || 0); i++ }
     else if (a === '--end' && v) { opts.end = Math.max(0, Number(v) || 0); i++ }
@@ -77,7 +77,7 @@ function startStaticServer() {
   })
 }
 
-async function launchCdp(chromePath, width, height) {
+async function launchCdp(chromePath, width, height, scaleFactor = 2) {
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-chrome-'))
   const proc = spawn(
     chromePath,
@@ -87,6 +87,7 @@ async function launchCdp(chromePath, width, height) {
       '--no-sandbox',
       '--hide-scrollbars',
       `--window-size=${width},${height}`,
+      `--force-device-scale-factor=${scaleFactor}`,
       `--user-data-dir=${profileDir}`,
       '--remote-debugging-port=0',
       'about:blank',
@@ -136,8 +137,21 @@ async function launchCdp(chromePath, width, height) {
     })
   await send('Page.enable')
   await send('Runtime.enable')
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+  await send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: scaleFactor,
+    mobile: false,
+  })
 
+  async function setViewport(w, h, dpr) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width: w,
+      height: h,
+      deviceScaleFactor: dpr,
+      mobile: false,
+    })
+  }
   async function evalJs(expression) {
     const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
     if (res.exceptionDetails) throw new Error(res.exceptionDetails.text || 'JS eval error')
@@ -154,7 +168,7 @@ async function launchCdp(chromePath, width, height) {
     try { proc.kill('SIGTERM') } catch {}
     try { fs.rmSync(profileDir, { recursive: true, force: true }) } catch {}
   }
-  return { send, evalJs, screenshot, close }
+  return { send, setViewport, evalJs, screenshot, close }
 }
 
 async function waitLoad(cdp, url) {
@@ -167,18 +181,28 @@ async function waitLoad(cdp, url) {
   throw new Error('页面加载超时')
 }
 
-async function getScreenClip(cdp) {
+// Lock #screen to exact 1024x768 so #desktop renders at scale(1) with zero fractional blur.
+async function lockNativeDesktop(cdp) {
   return cdp.evalJs(`(() => {
-    const r = document.getElementById('screen').getBoundingClientRect();
-    return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
+    const s = document.getElementById('screen');
+    const d = document.getElementById('desktop');
+    const layout = document.querySelector('.layout');
+    if (layout) layout.style.maxWidth = 'none';
+    s.style.width = '1024px';
+    s.style.height = '768px';
+    s.style.margin = '0 auto';
+    d.style.transform = 'scale(1)';
+    const r = s.getBoundingClientRect();
+    return { x: Math.round(r.x), y: Math.round(r.y), width: 1024, height: 768 };
   })()`)
 }
 
 async function runShots(cdp, baseUrl) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-shots-'))
   try {
-    // 1. Main preview.png: Full desktop-replay editor view with Folklore Demo, CRT on, Pinyin IME & Transcoder open
-    await waitLoad(cdp, baseUrl + '?demo=folklore&theme=xp-luna&crt=1')
+    // 1. Main preview.png: Full editor view at 1520x980 @2x Retina (so #desktop is crisp, no fractional blur)
+    await cdp.setViewport(1520, 980, 2)
+    await waitLoad(cdp, baseUrl + '?demo=folklore&theme=xp-luna&crt=0')
     await cdp.evalJs(`(() => {
       const api = window.__desktopReplay;
       api.setCursorVisible(true);
@@ -193,7 +217,8 @@ async function runShots(cdp, baseUrl) {
     await new Promise((r) => setTimeout(r, 150))
     await cdp.screenshot(path.join(ROOT, 'preview.png'))
 
-    // 2. 4-panel showcase grid (preview-skins.png)
+    // 2. 4-panel showcase grid (preview-skins.png): exact 1024x768 @1x per panel -> 2048x1536 native 1:1 (ZERO scaling!)
+    await cdp.setViewport(1100, 920, 1)
     const panels = [
       { file: 'p1.png', q: '?demo=summer&theme=xp-luna&crt=0&focus=1', js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(8900);' },
       { file: 'p2.png', q: '?demo=summer&theme=xp-olive&crt=0&focus=1', js: 'api.setSeat(1); api.setCursorVisible(false); api.seek(12600);' },
@@ -203,9 +228,9 @@ async function runShots(cdp, baseUrl) {
     const panelPaths = []
     for (const p of panels) {
       await waitLoad(cdp, baseUrl + p.q)
+      const clip = await lockNativeDesktop(cdp)
       await cdp.evalJs(`(() => { const api = window.__desktopReplay; ${p.js} })()`)
       await new Promise((r) => setTimeout(r, 120))
-      const clip = await getScreenClip(cdp)
       const out = path.join(tmpDir, p.file)
       await cdp.screenshot(out, clip)
       panelPaths.push(out)
@@ -217,11 +242,13 @@ async function runShots(cdp, baseUrl) {
       '-i', panelPaths[2],
       '-i', panelPaths[3],
       '-filter_complex',
-      '[0:v]scale=640:480[v0];[1:v]scale=640:480[v1];[2:v]scale=640:480[v2];[3:v]scale=640:480[v3];[v0][v1]hstack=inputs=2[top];[v2][v3]hstack=inputs=2[bot];[top][bot]vstack=inputs=2[out]',
+      '[0:v][1:v]hstack=inputs=2[top];[2:v][3:v]hstack=inputs=2[bot];[top][bot]vstack=inputs=2[out]',
       '-map', '[out]',
+      '-frames:v', '1',
+      '-update', '1',
       path.join(ROOT, 'preview-skins.png'),
     ], { stdio: 'inherit' })
-    console.log('Generated preview.png and preview-skins.png')
+    console.log('Generated crisp 2x preview.png and native 2048x1536 preview-skins.png')
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
@@ -230,7 +257,9 @@ async function runShots(cdp, baseUrl) {
 async function runSequence(cdp, baseUrl, opts) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-frames-'))
   try {
+    await cdp.setViewport(1100, 920, 1)
     await waitLoad(cdp, `${baseUrl}?demo=${opts.demo}&theme=${opts.theme}&crt=${opts.crt ? 1 : 0}&focus=1`)
+    const clip = await lockNativeDesktop(cdp)
     const totalMs = await cdp.evalJs('window.__desktopReplay.duration()')
     const startMs = opts.start || 0
     const endMs = opts.end > startMs ? Math.min(opts.end, totalMs) : totalMs
@@ -240,7 +269,6 @@ async function runSequence(cdp, baseUrl, opts) {
       api.setSeat(${opts.seat});
       api.setCursorVisible(true);
     })()`)
-    const clip = await getScreenClip(cdp)
     let idx = 0
     for (let t = startMs; t <= endMs; t += stepMs) {
       await cdp.evalJs(`window.__desktopReplay.seek(${t})`)
@@ -251,11 +279,12 @@ async function runSequence(cdp, baseUrl, opts) {
     const outPath = path.resolve(ROOT, opts.out || (opts.mode === 'gif' ? 'preview-demo.gif' : 'dist/desktop-replay.mp4'))
     fs.mkdirSync(path.dirname(outPath), { recursive: true })
     if (opts.mode === 'gif') {
+      // Native 1024x768, 256-color palette, zero downscaling for razor-sharp text & UI edges.
       execFileSync('ffmpeg', [
         '-y',
         '-framerate', String(opts.fps),
         '-i', path.join(tmpDir, 'f_%05d.png'),
-        '-vf', 'scale=720:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3',
+        '-vf', 'split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=none',
         '-loop', '0',
         outPath,
       ], { stdio: 'inherit' })
@@ -264,14 +293,13 @@ async function runSequence(cdp, baseUrl, opts) {
         '-y',
         '-framerate', String(opts.fps),
         '-i', path.join(tmpDir, 'f_%05d.png'),
-        '-vf', 'scale=1024:768:flags=lanczos',
         '-c:v', 'libx264',
         '-pix_fmt', 'yuv420p',
-        '-crf', '20',
+        '-crf', '18',
         outPath,
       ], { stdio: 'inherit' })
     }
-    console.log(`Rendered ${idx} frames -> ${outPath}`)
+    console.log(`Rendered ${idx} native 1024x768 frames -> ${outPath}`)
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true })
   }
@@ -281,7 +309,7 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const chromePath = findChrome()
   const { server, url } = await startStaticServer()
-  const cdp = await launchCdp(chromePath, 1280, 860)
+  const cdp = await launchCdp(chromePath, 1520, 980, 2)
   try {
     if (opts.mode === 'shots') await runShots(cdp, url)
     else await runSequence(cdp, url, opts)
