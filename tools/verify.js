@@ -163,7 +163,7 @@ async function main() {
   }
 
   // 1. Check WebP preview size budgets
-  const previews = ['preview.webp', 'preview-skins.webp', 'preview-demo.webp']
+  const previews = ['preview.webp', 'preview-skins.webp', 'preview-demo.webp', 'preview-yipack-compare.webp']
   for (const name of previews) {
     const full = path.join(ROOT, name)
     if (!fs.existsSync(full)) {

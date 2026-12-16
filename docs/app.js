@@ -1220,8 +1220,9 @@ async function buildPackFromForm() {
     readFileAsDataUrl($('pbFont').files[0], 2 * 1024 * 1024),
   ])
   if (wallpaper) pack.wallpaper = wallpaper
-  if (seat0 || seat1) pack.avatars = [seat0 || '', seat1 || '']
-  if (receive) pack.sounds = { receive }
+  if (seat0) pack.portraits.seat0 = seat0
+  if (seat1) pack.portraits.seat1 = seat1
+  if (receive) pack.sounds.receive = receive
   if (font) pack.font = font
   YiPack.resolve(pack)
   return pack

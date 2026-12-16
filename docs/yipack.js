@@ -183,6 +183,12 @@ const YiPack = (() => {
     pictures: 'pictures',
     pad: 'pad',
     write: 'write',
+    video: 'video',
+    game: 'game',
+    picture: 'image',
+    cut: 'cut',
+    shake: 'bell',
+    groupmail: 'mail',
   }
 
   const fail = (msg) => {

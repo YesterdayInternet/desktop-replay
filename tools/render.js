@@ -24,6 +24,7 @@ function parseArgs(argv) {
     start: 0,
     end: 0,
     out: '',
+    pack: '',
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -37,6 +38,7 @@ function parseArgs(argv) {
     else if (a === '--start' && v) { opts.start = Math.max(0, Number(v) || 0); i++ }
     else if (a === '--end' && v) { opts.end = Math.max(0, Number(v) || 0); i++ }
     else if (a === '--out' && v) { opts.out = v; i++ }
+    else if (a === '--pack' && v) { opts.pack = v; i++ }
   }
   return opts
 }
@@ -281,12 +283,78 @@ async function runShots(cdp, baseUrl) {
   }
 }
 
+async function applyLocalPack(cdp, packPath) {
+  if (!packPath) return
+  const raw = JSON.parse(fs.readFileSync(path.resolve(packPath), 'utf8'))
+  await cdp.evalJs(`(() => { window.__desktopReplay.applyTheme(${JSON.stringify(raw)}); })()`)
+  await cdp.evalJs(`Promise.all(Array.from(document.images).filter((img) => img.src).map((img) => img.decode().catch(() => {})))`)
+  await new Promise((r) => setTimeout(r, 180))
+}
+
+async function runCompare(cdp, baseUrl, opts) {
+  if (!opts.pack) throw new Error('--mode compare 需要通过 --pack <本地.yipack或yi-skin.json路径> 指定皮肤包')
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-compare-'))
+  try {
+    await cdp.setViewport(1100, 920, 1)
+    await waitLoad(cdp, `${baseUrl}?demo=${opts.demo}&theme=${opts.theme}&crt=${opts.crt ? 1 : 0}&focus=1`)
+    const clip = await lockNativeDesktop(cdp)
+    const seekMs = opts.demo === 'folklore' ? 16800 : 8900
+    const setupJs = opts.demo === 'folklore'
+      ? `(() => {
+          const api = window.__desktopReplay;
+          api.setSeat(0);
+          api.setCursorVisible(true);
+          api.seek(${seekMs});
+          api.openPane('transcoder');
+          api.movePane('transcoder', 18, 342);
+          api.setTranscoder('闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒', 'decode');
+          api.openPane('chat');
+          api.seek(${seekMs});
+        })()`
+      : `(() => {
+          const api = window.__desktopReplay;
+          api.setSeat(0);
+          api.setCursorVisible(true);
+          api.seek(${seekMs});
+        })()`
+    await cdp.evalJs(setupJs)
+    await new Promise((r) => setTimeout(r, 150))
+    const leftPath = path.join(tmpDir, 'left-default.png')
+    await cdp.screenshot(leftPath, clip)
+
+    await applyLocalPack(cdp, opts.pack)
+    await cdp.evalJs(`window.__desktopReplay.seek(${seekMs})`)
+    await new Promise((r) => setTimeout(r, 150))
+    const rightPath = path.join(tmpDir, 'right-pack.png')
+    await cdp.screenshot(rightPath, clip)
+
+    const outPath = path.resolve(ROOT, opts.out || 'preview-yipack-compare.webp')
+    fs.mkdirSync(path.dirname(outPath), { recursive: true })
+    execFileSync('ffmpeg', [
+      '-y',
+      '-i', leftPath,
+      '-i', rightPath,
+      '-filter_complex', '[0:v]pad=iw+4:ih:0:0:color=#1b2430[l];[l][1:v]hstack=inputs=2[out]',
+      '-map', '[out]',
+      '-frames:v', '1',
+      '-c:v', 'libwebp',
+      '-quality', '92',
+      '-compression_level', '6',
+      outPath,
+    ], { stdio: 'inherit' })
+    console.log(`Generated native 2052x768 side-by-side comparison -> ${outPath}`)
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  }
+}
+
 async function runSequence(cdp, baseUrl, opts) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-frames-'))
   try {
     await cdp.setViewport(1100, 920, 1)
     await waitLoad(cdp, `${baseUrl}?demo=${opts.demo}&theme=${opts.theme}&crt=${opts.crt ? 1 : 0}&focus=1`)
     const clip = await lockNativeDesktop(cdp)
+    await applyLocalPack(cdp, opts.pack)
     const totalMs = await cdp.evalJs('window.__desktopReplay.duration()')
     const startMs = opts.start || 0
     const endMs = opts.end > startMs ? Math.min(opts.end, totalMs) : totalMs
@@ -357,6 +425,7 @@ async function main() {
   const cdp = await launchCdp(chromePath, 1520, 980, 2)
   try {
     if (opts.mode === 'shots') await runShots(cdp, url)
+    else if (opts.mode === 'compare') await runCompare(cdp, url, opts)
     else await runSequence(cdp, url, opts)
   } finally {
     await cdp.close()

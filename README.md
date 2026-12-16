@@ -19,7 +19,11 @@
 
 ![四宫格对比：XP 经典蓝 Luna、XP 橄榄绿 Olive + 千禧听听音乐盒、Win2000 经典灰 + 离线千禧门户、以及 CRT 扫描线 + 千禧转码器 + XP 托盘气泡。](preview-skins.webp)
 
-> 想要更极致的个人怀旧还原？点击页面顶部「**制作皮肤包**」即可在浏览器内选择本地壁纸、头像、提示音与 `.woff2` 点阵字体，一键实时预览并导出 `.yipack`；也可以点击「导入 `.yipack`」或直接拖入本地主题包（同时兼容 `yi-skin/1` JSON）。所有素材均在浏览器**纯本地**处理，绝不上传服务器，仓库本身仅包含原创合规默认皮肤。详情见 [`YIPACK.md`](YIPACK.md)。
+### 能力上限：默认原创皮肤 vs 本地 `.yipack` 换肤实测对比
+
+![左：仓库默认原创合规皮肤（XP 经典蓝）｜右：浏览器纯本地加载自定义 .yipack / yi-skin/1 皮肤包后的实机渲染对比（仅作本地加载能力上限演示，仓库本身不包含任何第三方原厂素材）。](preview-yipack-compare.webp)
+
+> **边界说明**：右图为开发者在本地浏览器拖入自备 `.yipack` / `yi-skin/1` 皮肤包后的实机渲染对比（壁纸、桌面图标、聊天工具栏图标与双角色头像均实时替换，全程纯本地零上传）。本开源仓库**不包含**任何第三方原厂素材包或原视频帧；想自定义属于自己的怀旧桌面，点击页面顶部「**制作皮肤包**」即可在浏览器内本地打包预览，详见 [`YIPACK.md`](YIPACK.md)。
 
 Desktop Replay is a tiny, offline-friendly editor & deterministic renderer for telling stories across two early-2000s Chinese desktops. Scrub through a conversation, switch sides, decode real UTF-8↔GBK mojibake clues, or render MP4/GIF clips locally. No account or installation required. [English guide](ENGLISH.md)
 
