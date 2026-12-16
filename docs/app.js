@@ -36,15 +36,29 @@ function notify(text) {
 
 // Only the fixed, locally drawn shapes below are inserted as SVG markup.
 const desk = $('desktop')
+let activeTheme = YiPack.resolve('xp-luna')
+const meadowCanvas = meadow()
 desk.insertAdjacentHTML('afterbegin', sprites() + gradients)
-desk.prepend(meadow())
-function glyph(name, size = 16) {
-  const n = element('i', '')
-  n.style.width = n.style.height = size + 'px'
+desk.prepend(meadowCanvas)
+function renderGlyph(node, name) {
+  const custom = activeTheme.icons[name]
+  if (custom) {
+    const img = document.createElement('img')
+    img.src = custom
+    img.alt = ''
+    node.replaceChildren(img)
+    return
+  }
   const shape = Object.hasOwn(shapes, name) ? shapes[name] : null
-  n.innerHTML = shape
+  node.innerHTML = shape
     ? '<svg width="100%" height="100%" stroke="#395274" viewBox="0 0 36 36">' + shape + '</svg>'
     : '<svg width="100%" height="100%"><use href="#g-' + name + '"/></svg>'
+}
+function glyph(name, size = 16) {
+  const n = element('i', '')
+  n.dataset.glyph = name
+  n.style.width = n.style.height = size + 'px'
+  renderGlyph(n, name)
   return n
 }
 function fit() {
@@ -187,6 +201,16 @@ $('transcript').onclick = () => {
   pause()
   $('messages').scrollTop = 0
 }
+function avatarNode(actor) {
+  const custom = activeTheme.portraits['seat' + actor]
+  if (custom) {
+    const img = document.createElement('img')
+    img.src = custom
+    img.alt = ''
+    return img
+  }
+  return portrait(Boolean(actor))
+}
 function profiles() {
   for (const [id, actor] of [
     ['look', 1 - seat],
@@ -195,7 +219,7 @@ function profiles() {
     ['tiny', 1 - seat],
     ['myface', seat],
   ]) {
-    $(id).replaceChildren(portrait(Boolean(actor)))
+    $(id).replaceChildren(avatarNode(actor))
   }
   $('user').textContent = $('me').textContent = scene.people[seat]
   $('buddy').textContent = scene.people[1 - seat]
@@ -215,6 +239,7 @@ function place() {
     const node = $(p.id),
       task = document.querySelector('[data-task="' + p.id + '"]')
     node.hidden = p.status !== 'visible'
+    node.classList.toggle('focused', p === top)
     task.hidden = p.status === 'closed'
     task.setAttribute('aria-pressed', String(p === top))
     const r = p.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : p
@@ -339,6 +364,40 @@ function pause() {
   cancelAnimationFrame(animation)
   $('play').textContent = at === film.duration ? '重播' : '播放'
 }
+function playCue(kind) {
+  if (!sound) return
+  const custom = activeTheme.sounds[kind]
+  if (custom) {
+    try {
+      const clip = new Audio(custom)
+      clip.volume = 0.65
+      clip.play().catch(() => {})
+      return
+    } catch {}
+  }
+  if (!audio) return
+  const start = audio.currentTime
+  const notes =
+    kind === 'receive'
+      ? [
+          [784, 0, 0.08],
+          [1046, 0.09, 0.14],
+        ]
+      : kind === 'post'
+        ? [[620, 0, 0.16]]
+        : [[480, 0, 0.11]]
+  for (const [freq, offset, dur] of notes) {
+    const tone = audio.createOscillator(),
+      gain = audio.createGain()
+    tone.type = kind === 'receive' ? 'triangle' : 'sine'
+    tone.frequency.value = freq
+    gain.gain.setValueAtTime(0.055, start + offset)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + dur)
+    tone.connect(gain).connect(audio.destination)
+    tone.start(start + offset)
+    tone.stop(start + offset + dur + 0.01)
+  }
+}
 function play() {
   if (playing) {
     pause()
@@ -351,18 +410,10 @@ function play() {
   $('play').textContent = '暂停'
   function tick(now) {
     const t = now - lastFrame
-    if (sound && audio) {
+    if (sound) {
       for (const r of film.rows)
-        if (r.kind === 'send' && r.end > at && r.end <= Math.round(t)) {
-          const tone = audio.createOscillator(),
-            gain = audio.createGain(),
-            start = audio.currentTime
-          tone.frequency.value = r.actor === seat ? 465 : 765
-          gain.gain.setValueAtTime(0.055, start)
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.23)
-          tone.connect(gain).connect(audio.destination)
-          tone.start()
-          tone.stop(start + 0.24)
+        if ((r.kind === 'send' || r.kind === 'post') && r.end > at && r.end <= Math.round(t)) {
+          playCue(r.kind === 'post' ? 'post' : r.actor === seat ? 'send' : 'receive')
         }
     }
     paint(t)
@@ -609,5 +660,97 @@ $('file').onchange = async (e) => {
     notify(err instanceof SyntaxError ? '文件不是有效 JSON' : err.message)
   }
 }
+function applyTheme(packOrId) {
+  activeTheme = YiPack.resolve(packOrId)
+  desk.classList.remove('theme-xp-luna', 'theme-xp-olive', 'theme-classic-2000')
+  desk.classList.add(activeTheme.className)
+  for (const [key, val] of Object.entries(activeTheme.tokens)) desk.style.setProperty(key, val)
+
+  const wall = $('wallpaper')
+  if (activeTheme.wallpaper) {
+    wall.src = activeTheme.wallpaper
+    wall.hidden = false
+    meadowCanvas.hidden = true
+  } else {
+    wall.removeAttribute('src')
+    wall.hidden = true
+    meadowCanvas.hidden = activeTheme.base === 'classic-2000'
+  }
+
+  $('startLabel').textContent = activeTheme.labels.start
+  $('imTitle').textContent = activeTheme.labels.imTitle
+  $('bookTitle').textContent = activeTheme.labels.bookTitle
+  $('bookurl').value = activeTheme.labels.bookUrl
+
+  desk.querySelectorAll('i[data-glyph]').forEach((node) => renderGlyph(node, node.dataset.glyph))
+  profiles()
+
+  const sel = $('theme')
+  let customOpt = sel.querySelector('option[data-custom]')
+  if (activeTheme.isCustom) {
+    if (!customOpt) {
+      customOpt = new Option('', '__custom__')
+      customOpt.dataset.custom = '1'
+      sel.add(customOpt)
+    }
+    customOpt.textContent = '本地包：' + activeTheme.name
+    sel.value = '__custom__'
+  } else {
+    if (customOpt) customOpt.remove()
+    sel.value = activeTheme.id
+  }
+}
+
+async function loadPackFile(file) {
+  if (!file) return
+  try {
+    if (file.size > YiPack.MAX_BYTES) throw Error('.yipack 文件不能超过 8 MiB')
+    const parsed = JSON.parse(await file.text())
+    applyTheme(parsed)
+    notify('已在本地加载皮肤包：' + activeTheme.name + '（不上传服务器）')
+  } catch (err) {
+    notify(err instanceof SyntaxError ? '.yipack 文件不是有效 JSON' : err.message)
+  }
+}
+
+$('theme').onchange = (e) => {
+  if (e.target.value !== '__custom__') {
+    applyTheme(e.target.value)
+    notify('已切换皮肤：' + activeTheme.name)
+  }
+}
+$('importPack').onclick = () => $('packfile').click()
+$('packfile').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  await loadPackFile(file)
+}
+$('exportPack').onclick = () => {
+  const template = YiPack.createTemplate(activeTheme.base)
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' }),
+  )
+  const a = document.createElement('a')
+  a.href = url
+  a.download = template.id + '.yipack'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+  notify('已导出 .yipack 皮肤模板，可在本地替换壁纸、图标与音效后再导入。')
+}
+$('screen').addEventListener('dragover', (e) => {
+  e.preventDefault()
+  desk.classList.add('dragover')
+})
+$('screen').addEventListener('dragleave', (e) => {
+  if (!e.currentTarget.contains(e.relatedTarget)) desk.classList.remove('dragover')
+})
+$('screen').addEventListener('drop', async (e) => {
+  e.preventDefault()
+  desk.classList.remove('dragover')
+  const file = e.dataTransfer?.files?.[0]
+  if (file) await loadPackFile(file)
+})
+
 layout()
 refresh(4)
+applyTheme('xp-luna')
