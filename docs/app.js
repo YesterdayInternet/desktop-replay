@@ -325,10 +325,24 @@ function avatarNode(actor) {
   }
   return portrait(Boolean(actor))
 }
+function figureNode(actor) {
+  const custom = activeTheme.portraits['show' + actor]
+  if (custom) {
+    const img = document.createElement('img')
+    img.src = custom
+    img.alt = ''
+    return img
+  }
+  return figureShow(actor)
+}
 function profiles() {
   for (const [id, actor] of [
     ['look', 1 - seat],
     ['self', seat],
+  ]) {
+    $(id).replaceChildren(figureNode(actor))
+  }
+  for (const [id, actor] of [
     ['portrait', 1 - seat],
     ['tiny', 1 - seat],
     ['myface', seat],
@@ -989,7 +1003,8 @@ $('reset').onclick = () => {
   scene = clear()
   edited = false
   layout()
-  refresh(activePreset === 'folklore' ? 7 : 4)
+  const eraseIdx = scene.lines.findIndex((l) => l.kind === 'erase')
+  refresh(eraseIdx >= 0 ? eraseIdx : 0)
   showRetakeHint('', false)
 }
 $('export').onclick = () => {
@@ -1487,7 +1502,8 @@ function loadPreset(id, skipConfirm = false) {
   scene = clear(id)
   edited = false
   layout()
-  refresh(id === 'folklore' ? 7 : 4)
+  const eraseIdx = scene.lines.findIndex((l) => l.kind === 'erase')
+  refresh(eraseIdx >= 0 ? eraseIdx : 0)
   showRetakeHint('', false)
   if (id === 'folklore' && !skipConfirm) {
     setCrt(true)
@@ -1521,16 +1537,20 @@ async function buildPackFromForm() {
       .replace(/[^a-zA-Z0-9._-]/g, '-')
       .slice(0, 48) || 'my-2008-pack'
 
-  const [wallpaper, seat0, seat1, receive, font] = await Promise.all([
+  const [wallpaper, seat0, seat1, show0, show1, receive, font] = await Promise.all([
     readFileAsDataUrl($('pbWallpaper').files[0], 3 * 1024 * 1024),
     readFileAsDataUrl($('pbSeat0').files[0], 1024 * 1024),
     readFileAsDataUrl($('pbSeat1').files[0], 1024 * 1024),
+    readFileAsDataUrl($('pbShow0')?.files[0], 1024 * 1024),
+    readFileAsDataUrl($('pbShow1')?.files[0], 1024 * 1024),
     readFileAsDataUrl($('pbReceive').files[0], 1024 * 1024),
     readFileAsDataUrl($('pbFont').files[0], 2 * 1024 * 1024),
   ])
   if (wallpaper) pack.wallpaper = wallpaper
   if (seat0) pack.portraits.seat0 = seat0
   if (seat1) pack.portraits.seat1 = seat1
+  if (show0) pack.portraits.show0 = show0
+  if (show1) pack.portraits.show1 = show1
   if (receive) pack.sounds.receive = receive
   if (font) pack.font = font
   YiPack.resolve(pack)

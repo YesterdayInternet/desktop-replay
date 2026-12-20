@@ -583,8 +583,9 @@ h2 {
   background: linear-gradient(#cdf3ff, #fff);
 }
 .avatars canvas {
-  width: 108px;
-  height: 108px;
+  width: 110px;
+  height: 140px;
+  display: block;
   box-shadow:
     0 0 0 1px #fff,
     0 0 0 2px #8fc5df;
@@ -1319,8 +1320,10 @@ body.focus .layout {
   box-shadow: 0 0 0 1px #3690c4;
 }
 .avatars img {
-  width: 108px;
-  height: 108px;
+  width: 110px;
+  height: 140px;
+  object-fit: cover;
+  object-position: top center;
   box-shadow:
     0 0 0 1px #fff,
     0 0 0 2px #8fc5df;

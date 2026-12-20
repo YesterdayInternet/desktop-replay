@@ -34,7 +34,7 @@ test('合法 .yipack 能覆盖壁纸、图标、头像、音效、文案与样�
     tokens: { '--yi-desktop-bg': '#224466' },
     wallpaper: SAMPLE_PNG,
     icons: { pc: SAMPLE_PNG, talk: SAMPLE_PNG },
-    portraits: { seat0: SAMPLE_PNG },
+    portraits: { seat0: SAMPLE_PNG, show0: SAMPLE_PNG, show1: SAMPLE_PNG },
     sounds: { receive: SAMPLE_WAV },
     labels: { imTitle: '老友传讯 2004', bookUrl: 'http://class2004.example/index.html' },
   }
@@ -47,6 +47,8 @@ test('合法 .yipack 能覆盖壁纸、图标、头像、音效、文案与样�
   assert.equal(resolved.wallpaper, SAMPLE_PNG)
   assert.equal(resolved.icons.pc, SAMPLE_PNG)
   assert.equal(resolved.portraits.seat0, SAMPLE_PNG)
+  assert.equal(resolved.portraits.show0, SAMPLE_PNG)
+  assert.equal(resolved.portraits.show1, SAMPLE_PNG)
   assert.equal(resolved.sounds.receive, SAMPLE_WAV)
   assert.equal(resolved.labels.imTitle, '老友传讯 2004')
   assert.equal(resolved.labels.start, '开始')
@@ -109,6 +111,8 @@ test('自动兼容本地 yi-skin/1 JSON 皮肤包并执行同级安全校验', (
       wallpaper: { png: SAMPLE_PNG_RAW },
       headA: { png: SAMPLE_PNG_RAW },
       headB: { png: SAMPLE_PNG_RAW },
+      showA: { png: SAMPLE_PNG_RAW },
+      showB: { png: SAMPLE_PNG_RAW },
       pc: { png: SAMPLE_PNG_RAW },
       bin: { png: SAMPLE_PNG_RAW },
       myDocs: { png: SAMPLE_PNG_RAW },
@@ -122,6 +126,8 @@ test('自动兼容本地 yi-skin/1 JSON 皮肤包并执行同级安全校验', (
   assert.equal(resolved.wallpaper, SAMPLE_PNG)
   assert.equal(resolved.portraits.seat0, SAMPLE_PNG)
   assert.equal(resolved.portraits.seat1, SAMPLE_PNG)
+  assert.equal(resolved.portraits.show0, SAMPLE_PNG)
+  assert.equal(resolved.portraits.show1, SAMPLE_PNG)
   assert.equal(resolved.icons.pc, SAMPLE_PNG)
   assert.equal(resolved.icons.trash, SAMPLE_PNG)
   assert.equal(resolved.icons.docs, SAMPLE_PNG)

@@ -141,6 +141,381 @@ function portrait(warm) {
   line(x - 8, 77, x + 10, 99, '#364260', 3)
   return pic
 }
+
+// Clean-room 2008-style vertical virtual character showcase ("形象秀", 110x140).
+// Distinct from the small square head portrait() used in lists and chat headers.
+function figureShow(seatIndex) {
+  const pic = canvas(110, 140)
+  const { ctx, rect: r, line, gradient: g, random } = brush(pic)
+  const warm = Boolean(seatIndex)
+
+  const ell = (cx, cy, rx, ry, color) => {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const poly = (pts, color, stroke) => {
+    ctx.beginPath()
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    ctx.closePath()
+    if (color) {
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke
+      ctx.lineWidth = 1.2
+      ctx.stroke()
+    }
+  }
+  const star = (cx, cy, sz, color) => {
+    r(cx, cy - sz, 1, sz * 2 + 1, color)
+    r(cx - sz, cy, sz * 2 + 1, 1, color)
+    r(cx, cy, 1, 1, '#ffffff')
+  }
+
+  if (!warm) {
+    // Seat 0: Summer night balcony under starry indigo sky & distant city lights
+    r(0, 0, 110, 140, g(0, 140, '#10244a', '#234982', '#4c7db5', '#87add6'))
+    // Soft moon glow & crescent
+    ell(84, 24, 15, 15, 'rgba(255,244,196,0.16)')
+    ell(84, 24, 9, 9, '#fff5c8')
+    ell(88, 22, 8, 8, '#1a3a6f')
+    // Distant pixel stars
+    for (let i = 0; i < 16; i++) {
+      const sx = 6 + Math.floor(random() * 98)
+      const sy = 5 + Math.floor(random() * 58)
+      r(sx, sy, 1, 1, i % 3 === 0 ? '#fff7cf' : '#cde4ff')
+    }
+    star(22, 22, 3, '#d7ebff')
+    star(94, 52, 2, '#fff0c4')
+    // Soft cloud wisps
+    ell(26, 56, 22, 6, 'rgba(190,218,248,0.18)')
+    ell(78, 66, 26, 7, 'rgba(190,218,248,0.16)')
+    // City skyline silhouette + warm window pixels
+    const towers = [
+      [0, 92, 18, 48],
+      [16, 82, 16, 58],
+      [30, 96, 14, 44],
+      [68, 88, 18, 52],
+      [84, 78, 26, 62],
+    ]
+    for (const [tx, ty, tw, th] of towers) {
+      r(tx, ty, tw, th, '#1b2d4f')
+      for (let wy = ty + 5; wy < 126; wy += 7) {
+        for (let wx = tx + 3; wx < tx + tw - 4; wx += 5) {
+          if (random() > 0.56) r(wx, wy, 2, 3, '#ffd984')
+        }
+      }
+    }
+    // Balcony railing
+    r(0, 114, 110, 2, '#7d9ec4')
+    r(0, 116, 110, 24, 'rgba(19,35,64,0.65)')
+    for (let rx = 8; rx < 110; rx += 14) r(rx, 116, 2, 24, '#5a789e')
+    r(0, 113, 110, 1, '#c3dbf5')
+
+    // Character body (3/4 retro-anime youth in white/navy layered hoodie + neck headphones)
+    // Neck & shadow
+    r(50, 62, 10, 14, '#f5d2b8')
+    r(50, 62, 10, 4, '#dca98d')
+    // Back hair volume
+    ell(55, 42, 20, 21, '#1b2640')
+    // Hoodie shoulders & torso
+    poly(
+      [
+        [30, 140],
+        [31, 88],
+        [43, 74],
+        [67, 74],
+        [79, 88],
+        [80, 140],
+      ],
+      '#eef3fb',
+      '#2d436e',
+    )
+    // Navy raglan sleeves
+    poly(
+      [
+        [30, 140],
+        [30, 90],
+        [43, 74],
+        [44, 140],
+      ],
+      '#2d4f85',
+      '#1e3358',
+    )
+    poly(
+      [
+        [80, 140],
+        [80, 90],
+        [67, 74],
+        [66, 140],
+      ],
+      '#2d4f85',
+      '#1e3358',
+    )
+    // Inner blue tee & zip line
+    poly(
+      [
+        [46, 74],
+        [64, 74],
+        [55, 104],
+      ],
+      '#5b92d6',
+    )
+    r(54, 102, 2, 38, '#a4b7d6')
+    // Shirt graphic stripe & hoodie collar
+    r(47, 112, 16, 3, '#3b6cb0')
+    r(47, 118, 12, 2, '#91b4e2')
+    poly(
+      [
+        [40, 74],
+        [49, 70],
+        [51, 82],
+        [41, 80],
+      ],
+      '#dce6f7',
+      '#3a537e',
+    )
+    poly(
+      [
+        [70, 74],
+        [61, 70],
+        [59, 82],
+        [69, 80],
+      ],
+      '#dce6f7',
+      '#3a537e',
+    )
+    // Retro headphones resting around neck
+    ell(45, 76, 5, 7, '#222b3d')
+    ell(45, 76, 3, 5, '#4b86d6')
+    ell(65, 76, 5, 7, '#222b3d')
+    ell(65, 76, 3, 5, '#4b86d6')
+    line(47, 81, 63, 81, '#2b364d', 2)
+    // Face
+    ell(55, 45, 15, 18, '#fbe1cb')
+    ctx.strokeStyle = '#9e705c'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.ellipse(55, 45, 15, 18, 0, 0.15, Math.PI - 0.15)
+    ctx.stroke()
+    // Subtle cheek blush
+    ell(46, 52, 3.2, 1.8, 'rgba(235,140,130,0.32)')
+    ell(64, 52, 3.2, 1.8, 'rgba(235,140,130,0.32)')
+    // Expressive eyes
+    for (const ex of [48, 62]) {
+      r(ex - 4, 41, 8, 1.5, '#1d2438')
+      ell(ex, 45, 3.2, 3.8, '#263f70')
+      ell(ex, 46, 2.2, 2.2, '#4a7bc9')
+      r(ex - 2, 43, 2, 2, '#ffffff')
+      r(ex + 1, 47, 1, 1, '#dcebff')
+      r(ex - 4, 38, 7, 1, '#2a3754')
+    }
+    // Nose & gentle smile
+    r(54, 51, 2, 1, '#cb987d')
+    line(52, 56, 58, 55, '#a86754', 1)
+    // Layered hair bangs & highlights
+    poly(
+      [
+        [34, 44],
+        [36, 25],
+        [49, 17],
+        [63, 18],
+        [75, 28],
+        [76, 46],
+        [71, 34],
+        [65, 41],
+        [58, 30],
+        [53, 40],
+        [47, 30],
+        [41, 39],
+      ],
+      '#1e2c4c',
+    )
+    // Hair specular band
+    line(42, 27, 56, 23, '#4c6fa8', 2)
+    line(59, 25, 68, 30, '#4c6fa8', 1.5)
+    // Side locks
+    poly(
+      [
+        [34, 40],
+        [39, 36],
+        [40, 58],
+        [36, 53],
+      ],
+      '#1b2742',
+    )
+    poly(
+      [
+        [76, 40],
+        [71, 36],
+        [70, 58],
+        [74, 53],
+      ],
+      '#1b2742',
+    )
+  } else {
+    // Seat 1: Sunlit afternoon campus window with peach-lavender sky & drifting petals
+    r(0, 0, 110, 140, g(0, 140, '#6a82be', '#b894c8', '#f5b5a8', '#ffe6c9'))
+    // Soft sun halo & clouds
+    ell(26, 26, 24, 24, 'rgba(255,248,224,0.28)')
+    ell(26, 26, 11, 11, '#fff7dc')
+    ell(74, 44, 28, 8, 'rgba(255,245,240,0.45)')
+    ell(22, 76, 26, 7, 'rgba(255,240,235,0.4)')
+    // Campus window frame & sill
+    r(0, 0, 7, 140, 'rgba(255,245,240,0.52)')
+    r(103, 0, 7, 140, 'rgba(255,245,240,0.52)')
+    r(0, 110, 110, 3, '#fff3e8')
+    r(0, 113, 110, 27, 'rgba(182,130,136,0.32)')
+    // Drifting petals & sparkles
+    for (const [px, py] of [
+      [18, 42],
+      [88, 28],
+      [92, 72],
+      [14, 92],
+      [80, 96],
+    ]) {
+      ell(px, py, 2.5, 1.5, '#ffe0ea')
+    }
+    star(86, 18, 3, '#fff5db')
+    star(18, 60, 2, '#fff5db')
+
+    // Back long hair
+    ell(55, 58, 24, 34, '#4b312d')
+    poly(
+      [
+        [31, 56],
+        [79, 56],
+        [83, 106],
+        [68, 112],
+        [42, 112],
+        [27, 106],
+      ],
+      '#4b312d',
+    )
+    // Neck
+    r(50, 62, 10, 13, '#fbe0ce')
+    r(50, 62, 10, 4, '#e0b097')
+    // Cream summer cardigan + sailor/sky-blue collar + ribbon
+    poly(
+      [
+        [30, 140],
+        [32, 86],
+        [44, 73],
+        [66, 73],
+        [78, 86],
+        [80, 140],
+      ],
+      '#fff8ee',
+      '#9e7f74',
+    )
+    // Sky-blue sailor collar
+    poly(
+      [
+        [37, 74],
+        [73, 74],
+        [67, 94],
+        [55, 86],
+        [43, 94],
+      ],
+      '#5f9ad6',
+      '#39669e',
+    )
+    line(42, 91, 55, 83, '#ffffff', 1.2)
+    line(68, 91, 55, 83, '#ffffff', 1.2)
+    // Ribbon bow
+    poly(
+      [
+        [49, 85],
+        [55, 88],
+        [49, 93],
+      ],
+      '#e86c7c',
+    )
+    poly(
+      [
+        [61, 85],
+        [55, 88],
+        [61, 93],
+      ],
+      '#e86c7c',
+    )
+    ell(55, 88, 2.8, 2.8, '#c94c5f')
+    // Pleated skirt edge at bottom
+    r(33, 124, 44, 16, '#486898')
+    for (let px = 38; px < 74; px += 7) r(px, 124, 1, 16, '#2f486e')
+    // Small notebook held at chest
+    poly(
+      [
+        [60, 102],
+        [77, 98],
+        [81, 124],
+        [64, 128],
+      ],
+      '#ffe8b8',
+      '#a87a4e',
+    )
+    line(64, 109, 75, 106, '#d99a6c', 1)
+    line(65, 115, 76, 112, '#d99a6c', 1)
+    // Face
+    ell(55, 45, 15, 18, '#fee7d5')
+    ctx.strokeStyle = '#ad7e6a'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.ellipse(55, 45, 15, 18, 0, 0.15, Math.PI - 0.15)
+    ctx.stroke()
+    // Rosy cheeks
+    ell(45, 52, 3.6, 2, 'rgba(244,126,134,0.38)')
+    ell(65, 52, 3.6, 2, 'rgba(244,126,134,0.38)')
+    // Bright eyes
+    for (const ex of [48, 62]) {
+      r(ex - 4, 41, 8, 1.5, '#3b2421')
+      ell(ex, 45, 3.4, 4.1, '#5e3932')
+      ell(ex, 46, 2.3, 2.4, '#a66552')
+      r(ex - 2, 43, 2, 2, '#ffffff')
+      r(ex + 1, 47, 1, 1, '#fff0e6')
+      r(ex - 4, 38, 7, 1, '#5e3c36')
+    }
+    // Gentle smile
+    r(54, 51, 2, 1, '#d39d86')
+    line(52, 55, 55, 57, '#bf6a6a', 1)
+    line(55, 57, 58, 55, '#bf6a6a', 1)
+    // Bangs & cute star hairclip
+    poly(
+      [
+        [33, 44],
+        [35, 24],
+        [49, 16],
+        [63, 17],
+        [75, 26],
+        [77, 46],
+        [71, 35],
+        [65, 40],
+        [58, 30],
+        [52, 39],
+        [45, 31],
+        [39, 40],
+      ],
+      '#5c3b34',
+    )
+    line(42, 26, 56, 22, '#9a6d5f', 2)
+    line(60, 24, 69, 29, '#9a6d5f', 1.5)
+    // Hairclip
+    r(39, 34, 6, 3, '#ffd257')
+    r(40, 35, 4, 1, '#fff5cc')
+  }
+
+  // Subtle 2008 showcase inner glass frame
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)'
+  ctx.lineWidth = 2
+  ctx.strokeRect(1, 1, 108, 138)
+  ctx.strokeStyle = warm ? 'rgba(180,120,130,0.45)' : 'rgba(100,155,220,0.45)'
+  ctx.lineWidth = 1
+  ctx.strokeRect(3.5, 3.5, 103, 133)
+  return pic
+}
 const gradient = (id, colors) =>
   '<linearGradient id="' +
   id +

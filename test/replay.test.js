@@ -203,3 +203,17 @@ test('刚好 40 行剧本两侧结尾各只出现一次，第 41 行被拒绝', 
   s41.lines.push({ actor: 0, kind: 'send', text: '越界', hold: 0 })
   assert.throws(() => compile(s41))
 })
+
+test('FolkloreScene 离线灰头像精确持续 3 秒并重新亮起后再打字询问', () => {
+  const f = compile(FolkloreScene)
+  const offIdx = FolkloreScene.lines.findIndex((l) => l.kind === 'status' && l.text === 'offline')
+  const onIdx = FolkloreScene.lines.findIndex((l) => l.kind === 'status' && l.text === 'online')
+  const eraseIdx = FolkloreScene.lines.findIndex((l) => l.kind === 'erase')
+  assert.ok(offIdx >= 0 && onIdx > offIdx && eraseIdx > onIdx)
+  assert.equal(f.rows[onIdx].end - f.rows[offIdx].end, 3000)
+  assert.equal(f.seek(0, f.rows[offIdx].end).status[1], 'offline')
+  assert.equal(f.seek(0, f.rows[onIdx].end - 1).status[1], 'offline')
+  assert.equal(f.seek(0, f.rows[onIdx].end).status[1], 'online')
+  assert.ok(f.rows[eraseIdx].start > f.rows[onIdx].end)
+  assert.equal(f.seek(0, f.rows[eraseIdx].start).status[1], 'online')
+})

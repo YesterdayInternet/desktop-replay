@@ -223,12 +223,20 @@ async function main() {
       const statusRows = rows.filter((r) => r.kind === 'status');
       const offlineRow = statusRows[0];
       const onlineRow = statusRows[1];
+      const eraseRow = rows.find((r) => r.kind === 'erase');
       const bubbleRow = rows.find((r) => r.kind === 'bubble');
       api.setSeat(0);
       api.seek(offlineRow.end + 100);
       const isGray = document.getElementById('portrait').classList.contains('offline-avatar');
       api.seek(onlineRow.end + 100);
       const isBack = !document.getElementById('portrait').classList.contains('offline-avatar');
+      api.seek(eraseRow.start + 500);
+      const onlineDuringErase = !document.getElementById('portrait').classList.contains('offline-avatar');
+      const lookCanvas = document.querySelector('#look canvas');
+      const selfCanvas = document.querySelector('#self canvas');
+      const figuresAreVertical = Boolean(
+        lookCanvas && selfCanvas && lookCanvas.height > lookCanvas.width && selfCanvas.height > selfCanvas.width,
+      );
       api.seek(bubbleRow.end + 50);
       const bubbleVisible = !document.getElementById('sysBubble').hidden;
 
@@ -250,10 +258,24 @@ async function main() {
           overflow.push(el.id + ':' + [x, y, w, h].join(','));
         }
       }
-      return { isGray, isBack, bubbleVisible, builderOpen, filesHasContent, overflow };
+      return {
+        isGray,
+        isBack,
+        onlineDuringErase,
+        offlineDuration: onlineRow.end - offlineRow.end,
+        eraseAfterOnline: eraseRow.start > onlineRow.end,
+        figuresAreVertical,
+        bubbleVisible,
+        builderOpen,
+        filesHasContent,
+        overflow,
+      };
     })()`)
     assert(checks.isGray, 'Folklore 离线状态未触发头像变灰 (.offline-avatar)')
     assert(checks.isBack, 'Folklore 上线状态未恢复头像色彩')
+    assert(checks.offlineDuration === 3000, `Folklore 离线灰头像时长应为 3000ms，实际为 ${checks.offlineDuration}ms`)
+    assert(checks.eraseAfterOnline && checks.onlineDuringErase, 'Folklore 打字询问“现在亮的是谁”时对方头像必须已经重新亮起')
+    assert(checks.figuresAreVertical, '右侧对方/我的形象栏应为竖版形象秀（height > width）')
     assert(checks.bubbleVisible, 'Folklore bubble 动作未触发托盘气泡显示')
     assert(checks.builderOpen, '#openPackBuilder 未正常打开皮肤制作弹窗')
     assert(checks.filesHasContent, '交互式文件浏览器 (#files) 内容为空')
@@ -384,7 +406,7 @@ async function main() {
         };
       };
       api.setSeat(0);
-      api.seek(16880);
+      api.seek(19880);
       const line1 = measure();
 
       const wrapText = '等等你头像刚才灰了三秒现在亮的是谁明天早上八点车站见我先去收一下行李';

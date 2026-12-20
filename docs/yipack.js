@@ -138,7 +138,7 @@ const YiPack = (() => {
     'speaker',
     'shield',
   ])
-  const ALLOWED_PORTRAITS = new Set(['seat0', 'seat1'])
+  const ALLOWED_PORTRAITS = new Set(['seat0', 'seat1', 'show0', 'show1'])
   const ALLOWED_SOUNDS = new Set(['send', 'receive', 'post', 'online', 'system', 'shake'])
   const ALLOWED_LABELS = new Set(['start', 'imTitle', 'bookTitle', 'bookUrl'])
   const ALLOWED_TOP_KEYS = new Set([
@@ -340,6 +340,8 @@ const YiPack = (() => {
         if (slotKey === 'wallpaper') out.wallpaper = dataUrl
         else if (slotKey === 'headA') out.portraits.seat0 = dataUrl
         else if (slotKey === 'headB') out.portraits.seat1 = dataUrl
+        else if (slotKey === 'showA') out.portraits.show0 = dataUrl
+        else if (slotKey === 'showB') out.portraits.show1 = dataUrl
         else if (Object.hasOwn(YI_SKIN_ICON_MAP, slotKey)) {
           out.icons[YI_SKIN_ICON_MAP[slotKey]] = dataUrl
         }
