@@ -213,12 +213,12 @@ async function runShots(cdp, baseUrl) {
       const api = window.__desktopReplay;
       api.setCursorVisible(true);
       api.setSeat(0);
-      api.seek(16800);
+      api.seek(16880);
       api.openPane('transcoder');
       api.movePane('transcoder', 18, 342);
       api.setTranscoder('闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒', 'decode');
       api.openPane('chat');
-      api.seek(16800);
+      api.seek(16880);
     })()`)
     await new Promise((r) => setTimeout(r, 150))
     const rawPreview = path.join(tmpDir, 'preview.png')
@@ -253,7 +253,7 @@ async function runShots(cdp, baseUrl) {
       {
         file: 'p4.png',
         q: '?demo=folklore&theme=xp-luna&crt=1&focus=1',
-        js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(16800); api.openPane("transcoder"); api.movePane("transcoder", 18, 342); api.setTranscoder("闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒", "decode"); api.openPane("chat"); api.showBubble("系统提示 · 异常连接", "检测到来自 2008-06-28 的未签名消息", 0); api.seek(16800);',
+        js: 'api.setSeat(0); api.setCursorVisible(true); api.seek(16880); api.openPane("transcoder"); api.movePane("transcoder", 18, 342); api.setTranscoder("闂ㄥ涓嶆槸鎴戯紝蹇攣濂芥埧闂紒", "decode"); api.openPane("chat"); api.showBubble("系统提示 · 异常连接", "检测到来自 2008-06-28 的未签名消息", 0); api.seek(16880);',
       },
     ]
     const panelPaths = []
@@ -302,7 +302,7 @@ async function runCompare(cdp, baseUrl, opts) {
     await cdp.setViewport(1100, 920, 1)
     await waitLoad(cdp, `${baseUrl}?demo=${opts.demo}&theme=${opts.theme}&crt=${opts.crt ? 1 : 0}&focus=1`)
     const clip = await lockNativeDesktop(cdp)
-    const seekMs = opts.demo === 'folklore' ? 16800 : 8900
+    const seekMs = opts.demo === 'folklore' ? 16880 : 8900
     const setupJs = opts.demo === 'folklore'
       ? `(() => {
           const api = window.__desktopReplay;

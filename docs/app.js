@@ -1182,22 +1182,48 @@ function updateAtmosphere(ms, view, ix) {
 
   if (isTypingHere) {
     const elapsed = Math.max(0, ms - row.start)
-    const prog = Math.min(1, ((elapsed % 110) || 110) / 110)
+    const phase = (elapsed % 110) / 110
+    const prog = Math.min(1, 0.34 + phase * 0.66)
     const composed = MillenniumIme.compose(view.draft, prog)
     if (composed) {
-      const chars = Array.from(view.draft)
       $('imeComp').textContent = composed.comp
       const cands = $('imeCands')
       cands.replaceChildren()
       composed.candidates.forEach((ch, idx) => {
         cands.append(element('span', idx + 1 + '.' + ch, idx === 0 ? 'first' : ''))
       })
-      const r = chatPane.maximized ? { x: 0, y: 0, w: 1024, h: 738 } : chatPane
-      const left = Math.max(8, Math.min(r.x + 28 + Math.min(chars.length * 10, 220), 820))
-      const top = Math.max(8, Math.min(r.y + r.h - 46, 682))
+      ime.hidden = false
+      const draftEl = $('draft')
+      const deskRect = desk.getBoundingClientRect()
+      const scale = deskRect.width / 1024 || 1
+      let caretX, caretTop, caretBottom
+      const textNode = draftEl.firstChild
+      if (textNode && textNode.nodeType === Node.TEXT_NODE && textNode.length > 0) {
+        const range = document.createRange()
+        range.setStart(textNode, textNode.length - 1)
+        range.setEnd(textNode, textNode.length)
+        const rect = range.getBoundingClientRect()
+        if (rect.width > 0 || rect.height > 0) {
+          caretX = (rect.right - deskRect.left) / scale
+          caretTop = (rect.top - deskRect.top) / scale
+          caretBottom = (rect.bottom - deskRect.top) / scale
+        }
+      }
+      if (caretX === undefined) {
+        const dRect = draftEl.getBoundingClientRect()
+        caretX = (dRect.left - deskRect.left) / scale + 8
+        caretTop = (dRect.top - deskRect.top) / scale + 5
+        caretBottom = caretTop + 18
+      }
+      const imeW = ime.offsetWidth || 192
+      const imeH = ime.offsetHeight || 48
+      const left = Math.max(8, Math.min(Math.round(caretX - 6), 1024 - imeW - 8))
+      let top = Math.round(caretBottom + 4)
+      if (top + imeH > 734) {
+        top = Math.max(8, Math.round(caretTop - imeH - 4))
+      }
       ime.style.left = left + 'px'
       ime.style.top = top + 'px'
-      ime.hidden = false
     } else {
       ime.hidden = true
     }

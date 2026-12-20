@@ -359,9 +359,66 @@ async function main() {
       assert(!html.includes('<script src') && !html.includes('rel="stylesheet"'), '单文件 HTML 仍包含外部资源引用')
     }
 
+    // 9. IME caret-anchoring check (line 1 on folklore + wrapped line 2)
+    await waitLoad(cdp, `${url}?demo=folklore&theme=xp-luna&crt=0&focus=1`)
+    const imeCheck = await cdp.evalJs(`(() => {
+      const api = window.__desktopReplay;
+      const measure = () => {
+        const deskRect = document.getElementById('desktop').getBoundingClientRect();
+        const scale = deskRect.width / 1024 || 1;
+        const ime = document.getElementById('ime');
+        const imeRect = ime.getBoundingClientRect();
+        const draftEl = document.getElementById('draft');
+        const tn = draftEl.firstChild;
+        const range = document.createRange();
+        range.setStart(tn, tn.length - 1);
+        range.setEnd(tn, tn.length);
+        const cRect = range.getBoundingClientRect();
+        return {
+          hidden: ime.hidden,
+          comp: document.getElementById('imeComp').textContent,
+          imeLeft: (imeRect.left - deskRect.left) / scale,
+          imeTop: (imeRect.top - deskRect.top) / scale,
+          caretRight: (cRect.right - deskRect.left) / scale,
+          caretBottom: (cRect.bottom - deskRect.top) / scale,
+        };
+      };
+      api.setSeat(0);
+      api.seek(16880);
+      const line1 = measure();
+
+      const wrapText = '等等你头像刚才灰了三秒现在亮的是谁明天早上八点车站见我先去收一下行李';
+      api.loadScene({
+        version: 1,
+        title: '输入法换行校验',
+        people: ['甲', '乙'],
+        lines: [{ actor: 0, kind: 'send', text: wrapText, hold: 800 }],
+      });
+      api.setSeat(0);
+      api.seek(32 * 110 + 90);
+      const line2 = measure();
+      return { line1, line2 };
+    })()`)
+    const checkIme = (label, m) => {
+      assert(!m.hidden, `${label} 输入法候选框未显示`)
+      assert(!m.comp.includes('pin'), `${label} 出现占位拼音: ${m.comp}`)
+      assert(
+        m.imeTop >= m.caretBottom && m.imeTop <= m.caretBottom + 10,
+        `${label} 输入法纵向偏移异常: imeTop=${Math.round(m.imeTop)} caretBottom=${Math.round(m.caretBottom)}`,
+      )
+      assert(
+        Math.abs(m.imeLeft - (m.caretRight - 6)) <= 16,
+        `${label} 输入法横向偏移异常: imeLeft=${Math.round(m.imeLeft)} caretRight=${Math.round(m.caretRight)}`,
+      )
+    }
+    checkIme('IME line1', imeCheck.line1)
+    assert(imeCheck.line1.comp === "liang'de'shi", `IME line1 拼音应为 liang'de'shi，实际为 ${imeCheck.line1.comp}`)
+    checkIme('IME line2', imeCheck.line2)
+    assert(imeCheck.line2.caretBottom > imeCheck.line1.caretBottom + 10, 'IME line2 校验未换行')
+
     assert(cdp.runtimeErrors.length === 0, '页面存在运行时错误: ' + cdp.runtimeErrors.join('; '))
     console.log('  [ui] status/bubble/packBuilder/explorer/bounds/errors: ALL OK')
-    console.log('  [engine] rewind/isolation/readOnlyView/unread/reorder/undo/standalone: ALL OK')
+    console.log('  [engine] rewind/isolation/readOnlyView/unread/reorder/undo/standalone/imeCaret: ALL OK')
   } finally {
     await cdp.close()
     server.close()
