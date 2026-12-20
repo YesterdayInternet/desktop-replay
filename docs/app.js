@@ -10,6 +10,10 @@ const clear = (id = activePreset) => structuredClone(ExampleScenes[id] || Summer
 let activePreset = 'summer',
   forceCursor = false,
   scene = clear('summer'),
+  readOnlyView = null,
+  undoStack = [],
+  redoStack = [],
+  chatReadAt = [0, 0],
   film,
   seat = 0,
   at = 0,
@@ -18,6 +22,59 @@ let activePreset = 'summer',
   animation,
   timer,
   edited = false
+const MAX_HISTORY = 40
+const activePeople = () => (readOnlyView ? readOnlyView.people : scene.people)
+const activeTitle = () => (readOnlyView ? readOnlyView.title : scene.title)
+function updateHistoryUi() {
+  $('undo').disabled = Boolean(readOnlyView) || undoStack.length === 0
+  $('redo').disabled = Boolean(readOnlyView) || redoStack.length === 0
+}
+function showRetakeHint(text, isReadOnly = false) {
+  const bar = $('retakeBar')
+  bar.textContent = text
+  bar.classList.toggle('readonly', isReadOnly)
+  bar.hidden = !text
+}
+function summarizeRetake(plan, people) {
+  if (!plan.length) return '局部重拍提示：双视角画面均不受影响'
+  if (plan.length === 1) {
+    const p = plan[0]
+    return (
+      '局部重拍提示：仅「' +
+      people[p.seat] +
+      '」从 ' +
+      seconds(p.from) +
+      ' 起变化，「' +
+      people[1 - p.seat] +
+      '」不受影响'
+    )
+  }
+  const p0 = plan.find((p) => p.seat === 0) || plan[0]
+  const p1 = plan.find((p) => p.seat === 1) || plan[1]
+  return (
+    '局部重拍提示：「' +
+    people[p0.seat] +
+    '」从 ' +
+    seconds(p0.from) +
+    '、「' +
+    people[p1.seat] +
+    '」从 ' +
+    seconds(p1.from) +
+    ' 起变化'
+  )
+}
+function syncModeUi() {
+  const ro = Boolean(readOnlyView)
+  $('first').disabled = ro && readOnlyView.seat !== 0
+  $('second').disabled = ro && readOnlyView.seat !== 1
+  $('first').title = $('first').disabled ? '防剧透单视角文件不含对方草稿' : ''
+  $('second').title = $('second').disabled ? '防剧透单视角文件不含对方草稿' : ''
+  $('add').disabled = ro || scene.lines.length >= 40
+  $('settings').disabled = ro
+  $('export').disabled = ro
+  $('exitReadOnly').hidden = !ro
+  updateHistoryUi()
+}
 let audio,
   sound = false,
   panes,
@@ -119,7 +176,7 @@ function openFolder(name, show = true) {
     area.append(element('div', '宽带连接　已连接　　速度 100.0 Mbps（模拟）', 'exp-note'))
   } else if (name === '网上邻居') {
     area.append(
-      element('div', scene.people.join(' 的电脑　　　　　') + ' 的电脑', 'exp-note'),
+      element('div', activePeople().join(' 的电脑　　　　　') + ' 的电脑', 'exp-note'),
     )
   } else if (name === '新建 文本文档') {
     area.append(
@@ -240,7 +297,7 @@ $('group').onclick = () => {
 }
 $('lookup').oninput = () => {
   const filter = $('lookup').value.trim()
-  $('friend').hidden = !scene.people[1 - seat].includes(filter)
+  $('friend').hidden = !activePeople()[1 - seat].includes(filter)
   $('away').hidden = false
   for (const el of $('away').children) el.hidden = !el.textContent.includes(filter)
 }
@@ -278,16 +335,18 @@ function profiles() {
   ]) {
     $(id).replaceChildren(avatarNode(actor))
   }
-  $('user').textContent = $('me').textContent = scene.people[seat]
-  $('buddy').textContent = scene.people[1 - seat]
+  $('user').textContent = $('me').textContent = activePeople()[seat]
+  $('buddy').textContent = activePeople()[1 - seat]
   $('lookup').value = ''
   $('lookup').oninput()
   $('signature').textContent = seat ? '风吹过操场的夏天' : '今天也是晴天…'
-  document.querySelector('[data-task="chat"]').lastChild.textContent = scene.people[1 - seat]
+  document.querySelector('[data-task="chat"]').lastChild.textContent = activePeople()[1 - seat]
 }
 function action(id, kind, x, y) {
   panes[seat] = DesktopReplay.move(panes[seat], id, kind, x, y, { w: 1024, h: 738 })
-  if (id === 'chat' && (kind === 'open' || kind === 'focus' || kind === 'task')) {
+  const pane = panes[seat].find((p) => p.id === id)
+  if (id === 'chat' && pane?.status === 'visible' && ['open', 'focus', 'task'].includes(kind)) {
+    chatReadAt[seat] = Math.max(chatReadAt[seat], at)
     document.querySelector('[data-task="chat"]')?.classList.remove('unread')
   }
   place()
@@ -355,6 +414,7 @@ for (const id of ['chat', 'book', 'files', 'buddies', 'transcoder', 'player']) {
 }
 document.querySelector('[data-do="close"]').onclick = () => action('chat', 'close')
 function layout() {
+  chatReadAt = [0, 0]
   panes = [0, 1].map(() => [
     { id: 'book', x: 126, y: 82, w: 590, h: 419, status: 'minimized' },
     { id: 'files', x: 96, y: 105, w: 614, h: 428, status: 'closed' },
@@ -366,11 +426,15 @@ function layout() {
 }
 // A manual change of viewpoint never sends a message or changes the clock.
 function setSeat(id) {
+  if (readOnlyView && id !== readOnlyView.seat) {
+    notify('防剧透单视角文件不含对方视角')
+    return
+  }
   seat = id
   $('first').setAttribute('aria-pressed', String(!seat))
   $('second').setAttribute('aria-pressed', String(!!seat))
-  $('other').textContent = '夏日传讯　·　与 ' + scene.people[1 - id] + ' 聊天中'
-  $('nick').textContent = scene.people[1 - id]
+  $('other').textContent = '夏日传讯　·　与 ' + activePeople()[1 - id] + ' 聊天中'
+  $('nick').textContent = activePeople()[1 - id]
   profiles()
   place()
   seen = ''
@@ -389,10 +453,10 @@ function paint(ms) {
     history.replaceChildren()
     posts.replaceChildren()
     for (const e of view.entries) {
-      const header = scene.people[e.actor] + '  2008-6-28 ' + time(e.at)
+      const header = activePeople()[e.actor] + '  2008-6-28 ' + time(e.at)
       if (e.kind === 'post') posts.append(element('strong', header), element('p', e.text))
       else if (e.kind === 'shake') {
-        const who = e.actor === seat ? '你' : scene.people[e.actor]
+        const who = e.actor === seat ? '你' : activePeople()[e.actor]
         history.append(element('div', '⚡ ' + who + ' ' + e.text, 'sysline'))
       } else
         history.append(
@@ -424,19 +488,33 @@ function paint(ms) {
     chatNode.style.transform = ''
   }
   if (view.bubble) {
-    $('bubbleTitle').textContent = scene.people[view.bubble.actor] + ' · 系统提示'
+    $('bubbleTitle').textContent = activePeople()[view.bubble.actor] + ' · 系统提示'
     $('bubbleBody').textContent = view.bubble.text
     $('sysBubble').hidden = false
   } else if (!manualBubble) {
     $('sysBubble').hidden = true
   }
+  if (at < chatReadAt[seat]) chatReadAt[seat] = at
+  const chatPane = panes?.[seat]?.find((p) => p.id === 'chat')
+  if (chatPane && chatPane.status === 'visible') {
+    chatReadAt[seat] = Math.max(chatReadAt[seat], at)
+  }
+  const lastIncoming = view.entries.findLast((e) => e.kind === 'send' && e.actor !== seat)
+  const hasUnread = Boolean(
+    chatPane && chatPane.status !== 'visible' && lastIncoming && lastIncoming.at > chatReadAt[seat],
+  )
+  document.querySelector('[data-task="chat"]')?.classList.toggle('unread', hasUnread)
   $('clock').textContent = time(at).slice(0, 5)
   $('position').textContent = seconds(at)
   $('seek').value = at
   const ix = film.rows.findLastIndex((r) => r.start <= at)
   if (ix !== current) {
     current = ix
-    if (playing && ['send', 'erase', 'post', 'shake'].includes(film.rows[ix].kind))
+    if (
+      playing &&
+      ix >= 0 &&
+      ['send', 'erase', 'post', 'shake'].includes(film.rows[ix].kind)
+    )
       action(film.rows[ix].kind === 'post' ? 'book' : 'chat', 'open')
     const list = $('lines')
     Array.from(list.children).forEach((row, i) => row.classList.toggle('active', i === ix))
@@ -500,13 +578,15 @@ function play() {
     return
   }
   if (at === film.duration) paint(0)
-  action(film.rows[current].kind === 'post' ? 'book' : 'chat', 'open')
+  if (current >= 0 && film.rows[current])
+    action(film.rows[current].kind === 'post' ? 'book' : 'chat', 'open')
   lastFrame = performance.now() - at
   playing = true
   $('play').textContent = '暂停'
   function tick(now) {
     const t = now - lastFrame
-    for (const r of film.rows) {
+    for (let i = 0; i < film.rows.length; i++) {
+      const r = film.rows[i]
       if (
         (r.kind === 'send' || r.kind === 'post' || r.kind === 'shake') &&
         r.end > at &&
@@ -525,10 +605,11 @@ function play() {
         if (r.kind === 'send' && r.actor !== seat) {
           const chatPane = panes?.[seat]?.find((p) => p.id === 'chat')
           if (chatPane && chatPane.status !== 'visible') {
+            const msgText = (readOnlyView ? r.text : scene.lines[i]?.text) || ''
             document.querySelector('[data-task="chat"]')?.classList.add('unread')
             showBubble(
-              scene.people[r.actor] + ' 发来一条消息',
-              r.text.length > 26 ? r.text.slice(0, 26) + '…' : r.text,
+              activePeople()[r.actor] + ' 发来一条消息',
+              msgText.length > 26 ? msgText.slice(0, 26) + '…' : msgText,
             )
           }
         }
@@ -542,13 +623,132 @@ function play() {
 }
 function jump(i) {
   const r = film.rows[i]
+  if (!r) return
   pause()
   setSeat(r.actor)
   action(r.kind === 'post' ? 'book' : 'chat', 'open')
   paint(r.kind === 'erase' ? r.peak : r.end)
   pause()
 }
+function applySceneChange(nextScene, jumpIndex, pushUndo = true) {
+  const plan = DesktopReplay.planRetake(scene, nextScene)
+  if (pushUndo) {
+    undoStack.push({ scene: structuredClone(scene), index: Math.max(0, current) })
+    if (undoStack.length > MAX_HISTORY) undoStack.shift()
+    redoStack = []
+  }
+  scene = nextScene
+  edited = true
+  const summary = summarizeRetake(plan, scene.people)
+  refresh(jumpIndex)
+  showRetakeHint(summary, false)
+  notify(summary)
+}
+function moveLine(index, delta) {
+  if (readOnlyView) return
+  const target = index + delta
+  if (index < 0 || index >= scene.lines.length || target < 0 || target >= scene.lines.length) return
+  const next = structuredClone(scene)
+  const tmp = next.lines[index]
+  next.lines[index] = next.lines[target]
+  next.lines[target] = tmp
+  applySceneChange(next, target, true)
+}
+function performUndo() {
+  if (readOnlyView || !undoStack.length) return
+  const prev = undoStack.pop()
+  redoStack.push({ scene: structuredClone(scene), index: Math.max(0, current) })
+  const plan = DesktopReplay.planRetake(scene, prev.scene)
+  scene = prev.scene
+  edited = true
+  refresh(Math.min(prev.index, scene.lines.length - 1))
+  const summary = summarizeRetake(plan, scene.people)
+  showRetakeHint('已撤销 · ' + summary, false)
+  notify('已撤销上一步修改')
+}
+function performRedo() {
+  if (readOnlyView || !redoStack.length) return
+  const next = redoStack.pop()
+  undoStack.push({ scene: structuredClone(scene), index: Math.max(0, current) })
+  const plan = DesktopReplay.planRetake(scene, next.scene)
+  scene = next.scene
+  edited = true
+  refresh(Math.min(next.index, scene.lines.length - 1))
+  const summary = summarizeRetake(plan, scene.people)
+  showRetakeHint('已重做 · ' + summary, false)
+  notify('已重做修改')
+}
+function renderReadOnlyLines() {
+  $('title').textContent = readOnlyView.title
+  $('first').textContent = readOnlyView.people[0]
+  $('second').textContent = readOnlyView.people[1]
+  $('seek').max = film.duration
+  $('length').textContent = seconds(film.duration)
+  $('count').textContent = '只读 · ' + film.rows.length + ' 项'
+  $('lines').replaceChildren()
+  film.rows.forEach((r, i) => {
+    const row = element('div', '', 'row ' + r.kind)
+    const go = element('button', '', 'jump')
+    go.title = '定位到这一刻'
+    const meta = element('div', '')
+    meta.append(
+      element('span', seconds(r.start), 'stamp'),
+      element('span', readOnlyView.people[r.actor], 'who'),
+      element('span', kinds[r.kind], 'kind'),
+    )
+    go.append(meta, element('p', r.text))
+    go.onclick = () => {
+      pause()
+      action(r.kind === 'post' ? 'book' : 'chat', 'open')
+      paint(r.kind === 'erase' ? r.peak : r.end)
+      pause()
+    }
+    row.append(go)
+    $('lines').append(row)
+  })
+}
+function enterReadOnlyView(bundle) {
+  pause()
+  readOnlyView = structuredClone(bundle)
+  film = DesktopReplay.compileView(readOnlyView)
+  undoStack = []
+  redoStack = []
+  edited = false
+  layout()
+  renderReadOnlyLines()
+  current = -1
+  seen = ''
+  syncModeUi()
+  showRetakeHint(
+    '只读防剧透模式 · 仅包含「' + readOnlyView.people[readOnlyView.seat] + '」可见事件',
+    true,
+  )
+  setSeat(readOnlyView.seat)
+  paint(0)
+  pause()
+}
+function exitReadOnlyMode() {
+  if (!readOnlyView) return
+  readOnlyView = null
+  undoStack = []
+  redoStack = []
+  layout()
+  refresh(null)
+  showRetakeHint('', false)
+  notify('已退出只读模式，返回双视角编辑。')
+}
 function refresh(index) {
+  if (readOnlyView) {
+    film = DesktopReplay.compileView(readOnlyView)
+    renderReadOnlyLines()
+    current = -1
+    seen = ''
+    syncModeUi()
+    paint(0)
+    setSeat(readOnlyView.seat)
+    pause()
+    return
+  }
   film = DesktopReplay.compile(scene)
   $('title').textContent = scene.title
   $('first').textContent = scene.people[0]
@@ -556,7 +756,6 @@ function refresh(index) {
   $('seek').max = film.duration
   $('length').textContent = seconds(film.duration)
   $('count').textContent = scene.lines.length + ' / 40'
-  $('add').disabled = scene.lines.length >= 40
   $('lines').replaceChildren()
   scene.lines.forEach((line, i) => {
     const row = element('div', '', 'row ' + line.kind)
@@ -570,14 +769,27 @@ function refresh(index) {
     )
     go.append(meta, element('p', line.text))
     go.onclick = () => jump(i)
+    const ops = element('div', '', 'row-ops')
+    const upBtn = element('button', '↑', 'move')
+    upBtn.title = '上移一行'
+    upBtn.setAttribute('aria-label', '上移第 ' + (i + 1) + ' 行')
+    upBtn.disabled = i === 0
+    upBtn.onclick = () => moveLine(i, -1)
+    const downBtn = element('button', '↓', 'move')
+    downBtn.title = '下移一行'
+    downBtn.setAttribute('aria-label', '下移第 ' + (i + 1) + ' 行')
+    downBtn.disabled = i === scene.lines.length - 1
+    downBtn.onclick = () => moveLine(i, 1)
     const edit = element('button', '改写', 'change')
     edit.setAttribute('aria-label', '改写第 ' + (i + 1) + ' 行')
     edit.onclick = () => editor(i)
-    row.append(go, edit)
+    ops.append(upBtn, downBtn, edit)
+    row.append(go, ops)
     $('lines').append(row)
   })
   current = -1
   seen = ''
+  syncModeUi()
   if (index === null) {
     paint(0)
     setSeat(0)
@@ -585,6 +797,10 @@ function refresh(index) {
   } else jump(index)
 }
 function editor(index) {
+  if (readOnlyView) {
+    notify('只读防剧透模式下无法改写台本，请点击「退出只读」。')
+    return
+  }
   pause()
   const settings = index === -1,
     add = index === scene.lines.length
@@ -630,10 +846,8 @@ function editor(index) {
       $('error').textContent = e.message
       return
     }
-    scene = next
-    edited = true
     box.close()
-    refresh(idx)
+    applySceneChange(next, idx, true)
   }
   $('form').onsubmit = (e) => {
     e.preventDefault()
@@ -660,6 +874,9 @@ function editor(index) {
 $('cancel').onclick = () => $('editor').close()
 $('add').onclick = () => editor(scene.lines.length)
 $('settings').onclick = () => editor(-1)
+$('undo').onclick = performUndo
+$('redo').onclick = performRedo
+$('exitReadOnly').onclick = exitReadOnlyMode
 $('first').onclick = () => setSeat(0)
 $('second').onclick = () => setSeat(1)
 $('play').onclick = play
@@ -668,8 +885,24 @@ $('back').onclick = () => {
   paint(0)
   play()
 }
+document.addEventListener('keydown', (e) => {
+  if (e.target?.matches?.('input, textarea, select')) return
+  if (document.querySelector('dialog[open]')) return
+  const mod = e.metaKey || e.ctrlKey
+  if (!mod) return
+  if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    e.preventDefault()
+    performUndo()
+  } else if ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y') {
+    e.preventDefault()
+    performRedo()
+  }
+})
 function compose(send) {
+  if (readOnlyView) return notify('只读防剧透模式下无法改写台本。')
   const existing =
+    current >= 0 &&
+    film.rows[current] &&
     film.rows[current].actor === seat &&
     film.rows[current].kind === 'erase' &&
     $('draft').textContent
@@ -716,11 +949,21 @@ function updateThumb() {
 logArea.onscroll = updateThumb
 new ResizeObserver(updateThumb).observe(logArea)
 $('up').onclick = () => {
-  logArea.scrollTop -= 20
+  logArea.scrollTop -= 24
 }
 $('down').onclick = () => {
-  logArea.scrollTop += 20
+  logArea.scrollTop += 24
 }
+logArea.tabIndex = 0
+logArea.addEventListener('keydown', (e) => {
+  if (e.key === 'PageUp') {
+    e.preventDefault()
+    logArea.scrollTop -= Math.max(24, logArea.clientHeight - 24)
+  } else if (e.key === 'PageDown') {
+    e.preventDefault()
+    logArea.scrollTop += Math.max(24, logArea.clientHeight - 24)
+  }
+})
 $('thumb').onpointerdown = (e) => {
   const initial = logArea.scrollTop
   $('thumb').setPointerCapture(e.pointerId)
@@ -739,13 +982,18 @@ $('thumb').onpointerdown = (e) => {
 }
 const replaceable = () => !edited || confirm('这会替换当前剧本。未导出的修改将丢失，继续吗？')
 $('reset').onclick = () => {
-  if (!replaceable()) return
+  if (!readOnlyView && !replaceable()) return
+  readOnlyView = null
+  undoStack = []
+  redoStack = []
   scene = clear()
   edited = false
   layout()
-  refresh(4)
+  refresh(activePreset === 'folklore' ? 7 : 4)
+  showRetakeHint('', false)
 }
 $('export').onclick = () => {
+  if (readOnlyView) return notify('只读单视角模式请使用「导出单视角」。')
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(scene, null, 2)], { type: 'application/json' }),
   )
@@ -755,6 +1003,24 @@ $('export').onclick = () => {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 30000)
   notify('已请求下载剧本，包含两个角色的全部草稿。')
+}
+$('exportView').onclick = () => {
+  const bundle = readOnlyView
+    ? structuredClone(readOnlyView)
+    : DesktopReplay.projectSeat(scene, seat)
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }),
+  )
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'desktop-replay-seat-' + (bundle.seat + 1) + '.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+  notify(
+    '已导出「' +
+      bundle.people[bundle.seat] +
+      '」的防剧透单视角文件（不含对方未发送草稿）。',
+  )
 }
 $('import').onclick = () => {
   pause()
@@ -767,12 +1033,23 @@ $('file').onchange = async (e) => {
   try {
     if (file.size > 65536) throw Error('剧本不能超过 64 KiB')
     const next = JSON.parse(await file.text())
+    if (next && next.format === 'desktop-replay-view') {
+      DesktopReplay.compileView(next)
+      if (!replaceable()) return
+      enterReadOnlyView(next)
+      notify('已导入单视角只读文件（防剧透模式）。')
+      return
+    }
     DesktopReplay.compile(next)
     if (!replaceable()) return
+    readOnlyView = null
+    undoStack = []
+    redoStack = []
     scene = next
     edited = false
     layout()
     refresh(null)
+    showRetakeHint('', false)
     notify('已导入，从头播放即可预览。')
   } catch (err) {
     notify(err instanceof SyntaxError ? '文件不是有效 JSON' : err.message)
@@ -904,7 +1181,9 @@ function updateAtmosphere(ms, view, ix) {
     chatPane?.status === 'visible'
 
   if (isTypingHere) {
-    const composed = MillenniumIme.compose(view.draft)
+    const elapsed = Math.max(0, ms - row.start)
+    const prog = Math.min(1, ((elapsed % 110) || 110) / 110)
+    const composed = MillenniumIme.compose(view.draft, prog)
     if (composed) {
       const chars = Array.from(view.draft)
       $('imeComp').textContent = composed.comp
@@ -1170,16 +1449,20 @@ $('crt').onclick = () => setCrt(!$('screen').classList.contains('crt'))
 
 function loadPreset(id, skipConfirm = false) {
   if (!Object.hasOwn(ExampleScenes, id)) return
-  if (!skipConfirm && !replaceable()) {
+  if (!skipConfirm && !readOnlyView && !replaceable()) {
     $('preset').value = activePreset
     return
   }
+  readOnlyView = null
+  undoStack = []
+  redoStack = []
   activePreset = id
   $('preset').value = id
   scene = clear(id)
   edited = false
   layout()
   refresh(id === 'folklore' ? 7 : 4)
+  showRetakeHint('', false)
   if (id === 'folklore' && !skipConfirm) {
     setCrt(true)
     notify('已切换《深夜乱码 · 2008》：含窗口抖动、头像变灰与系统气泡，可把乱码复制进「千禧转码器」解开！')
@@ -1327,6 +1610,38 @@ window.__desktopReplay = {
     $('transIn').value = text
     runTranscode(mode === 'encode' ? 'encode' : 'decode')
   },
+  loadScene: (obj) => {
+    if (obj && obj.format === 'desktop-replay-view') {
+      DesktopReplay.compileView(obj)
+      enterReadOnlyView(obj)
+      return
+    }
+    DesktopReplay.compile(obj)
+    readOnlyView = null
+    undoStack = []
+    redoStack = []
+    scene = structuredClone(obj)
+    edited = false
+    layout()
+    refresh(null)
+    showRetakeHint('', false)
+  },
+  exportView: (seatId = seat) =>
+    readOnlyView ? structuredClone(readOnlyView) : DesktopReplay.projectSeat(scene, seatId),
+  moveLine,
+  undo: performUndo,
+  redo: performRedo,
+  getState: () => ({
+    readOnly: Boolean(readOnlyView),
+    seat,
+    at,
+    draft: $('draft').textContent,
+    entryCount: $('messages').querySelectorAll('p,.sysline').length,
+    unread: document.querySelector('[data-task="chat"]')?.classList.contains('unread') || false,
+    canUndo: undoStack.length > 0,
+    canRedo: redoStack.length > 0,
+    retakeHint: $('retakeBar').textContent,
+  }),
 }
 
 layout()

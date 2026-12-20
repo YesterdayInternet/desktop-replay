@@ -9,7 +9,7 @@
 </head>
 <body>
 <header><div class="bar"><div class="brand"><svg width="35" height="32" viewBox="0 0 35 32" aria-hidden="true"><path fill="#b2e7d3" d="M1 1H33V25H21V28H28V31H6V28H13V25H1Z"/><path fill="#132532" d="M4 4H30V20H4Z"/><path fill="#ffbc79" d="M7 7H10V10H13V13H10V16H7V13H10V10H7ZM15 14H23V16H15Z"/></svg>昨日互联网<span>桌面重演</span></div>
-<nav><button id="import">导入剧本</button><input type="file" id="file" accept=".json" hidden><button id="export">导出 JSON</button><button id="importPack" title="本地导入 .yipack 或 yi-skin/1 主题包（不上传服务器）">导入 .yipack</button><input type="file" id="packfile" accept=".yipack,.json" hidden><button id="openPackBuilder" title="纯本地可视化制作 .yipack 皮肤包">制作皮肤包</button><button id="exportPack" title="导出当前皮肤为 .yipack 模板">导出模板</button><a href="https://github.com/YesterdayInternet/desktop-replay" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></div></header>
+<nav><button id="import">导入剧本</button><input type="file" id="file" accept=".json" hidden><button id="export">导出 JSON</button><button id="exportView" title="仅导出当前视角的只读文件，不含对方未发送草稿">导出单视角</button><button id="importPack" title="本地导入 .yipack 或 yi-skin/1 主题包（不上传服务器）">导入 .yipack</button><input type="file" id="packfile" accept=".yipack,.json" hidden><button id="openPackBuilder" title="纯本地可视化制作 .yipack 皮肤包">制作皮肤包</button><button id="exportPack" title="导出当前皮肤为 .yipack 模板">导出模板</button><a href="https://github.com/YesterdayInternet/desktop-replay" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></div></header>
 <main>
 <div class="intro"><div><small>DESKTOP REPLAY　/　01</small><h1 id="title"></h1></div><p>试试切换视角，看看哪句话只留在了自己的电脑上。</p></div>
 <div class="layout">
@@ -47,8 +47,9 @@
 </div></div>
 <div class="transport"><button id="back" title="从头播放" aria-label="从头播放">↺</button><button id="play">播放</button><span id="position"></span><input type="range" id="seek" aria-label="时间轴，单位毫秒" min="0" step="1" value="0"><span id="length"></span></div>
 </section>
-<section class="edit"><div class="head"><h2>动作台本</h2><select id="preset" aria-label="内置剧本"><option value="summer">同学录（怀旧）</option><option value="folklore">深夜乱码（怪谈）</option></select><button id="settings">改片名和人名</button><button id="reset">还原</button></div>
+<section class="edit"><div class="head"><h2>动作台本</h2><select id="preset" aria-label="内置剧本"><option value="summer">同学录（怀旧）</option><option value="folklore">深夜乱码（怪谈）</option></select><button id="undo" title="撤销 (Ctrl/Cmd+Z)" disabled>撤销</button><button id="redo" title="重做 (Ctrl/Cmd+Shift+Z)" disabled>重做</button><button id="settings">改片名和人名</button><button id="reset">还原</button><button id="exitReadOnly" hidden>退出只读</button></div>
 <div id="lines"></div>
+<div id="retakeBar" class="retake-bar" hidden></div>
 <div class="bottom"><button id="add">＋ 添加一行</button><span id="count"></span></div>
 </section></div>
 <footer><span>数据留在当前页面，刷新前请导出剧本。</span><a href="https://github.com/YesterdayInternet/desktop-replay/issues" target="_blank" rel="noopener noreferrer">你还记得哪些上网细节？一起聊聊 ↗</a></footer>

@@ -258,8 +258,110 @@ async function main() {
     assert(checks.builderOpen, '#openPackBuilder 未正常打开皮肤制作弹窗')
     assert(checks.filesHasContent, '交互式文件浏览器 (#files) 内容为空')
     assert(checks.overflow.length === 0, '存在越界窗口: ' + checks.overflow.join('; '))
+
+    // 4. Rewind determinism on folklore seat 0
+    await waitLoad(cdp, `${url}?demo=folklore&theme=xp-luna&crt=0`)
+    const rewind = await cdp.evalJs(`(() => {
+      const api = window.__desktopReplay;
+      api.setSeat(0);
+      api.setCursorVisible(true);
+      api.seek(12000);
+      const before = { state: api.getState(), cursor: api.getCursorPos() };
+      api.seek(api.duration());
+      api.seek(12000);
+      const after = { state: api.getState(), cursor: api.getCursorPos() };
+      return { same: JSON.stringify(before) === JSON.stringify(after), before, after };
+    })()`)
+    assert(rewind.same, '倒带重演状态不一致')
+
+    // 5. Cross-seat draft isolation & spoiler-free single-seat export/import
+    await waitLoad(cdp, `${url}?demo=summer&theme=xp-luna&crt=0`)
+    const isolation = await cdp.evalJs(`(() => {
+      const api = window.__desktopReplay;
+      const eraseRow = api.rows().find((r) => r.kind === 'erase');
+      api.setSeat(0);
+      api.seek(eraseRow.peak);
+      const seat0Draft = api.getState().draft;
+      api.setSeat(1);
+      api.seek(eraseRow.peak);
+      const seat1Draft = api.getState().draft;
+      const seat1Dom = (document.getElementById('messages').textContent || '') + (document.getElementById('draft').textContent || '');
+      const view1 = api.exportView(1);
+      const view1Leaked = Boolean(seat0Draft) && JSON.stringify(view1).includes(seat0Draft);
+      api.loadScene(view1);
+      const roState = api.getState();
+      const firstDisabled = document.getElementById('first').disabled;
+      const secondDisabled = document.getElementById('second').disabled;
+      api.seek(Math.floor(api.duration() / 2));
+      api.seek(api.duration());
+      return {
+        seat0HasDraft: seat0Draft.length > 0,
+        seat1Empty: seat1Draft === '' && !seat1Dom.includes(seat0Draft),
+        view1Leaked,
+        readOnly: roState.readOnly,
+        firstDisabled,
+        secondDisabled,
+      };
+    })()`)
+    assert(isolation.seat0HasDraft, 'summer erase 峰值时席位 0 应有草稿')
+    assert(isolation.seat1Empty, 'summer erase 草稿泄露到了席位 1')
+    assert(!isolation.view1Leaked, '导出的单视角 JSON 泄露了对方已删除草稿')
+    assert(isolation.readOnly && isolation.firstDisabled && !isolation.secondDisabled, '单视角只读模式未正确锁定席位按钮')
+
+    // 6. Deterministic unread taskbar badge
+    await waitLoad(cdp, `${url}?demo=summer&theme=xp-luna&crt=0`)
+    const unreadCheck = await cdp.evalJs(`(() => {
+      const api = window.__desktopReplay;
+      api.setSeat(0);
+      api.seek(0);
+      document.querySelector('[data-task="chat"]').click(); // minimize chat while focused
+      const incoming = api.rows().find((r) => r.kind === 'send' && r.actor === 1);
+      api.seek(incoming.end + 50);
+      const afterIncoming = api.getState().unread;
+      api.seek(0);
+      const afterRewind = api.getState().unread;
+      api.seek(incoming.end + 50);
+      const afterForward = api.getState().unread;
+      api.openPane('chat');
+      const afterOpen = api.getState().unread;
+      return { afterIncoming, afterRewind, afterForward, afterOpen };
+    })()`)
+    assert(unreadCheck.afterIncoming, '聊天窗后台收到消息时任务栏应亮起未读')
+    assert(!unreadCheck.afterRewind, '拖回起点后未读状态应熄灭')
+    assert(unreadCheck.afterForward, '重新前进到消息后应再次亮起未读')
+    assert(!unreadCheck.afterOpen, '打开聊天窗后未读状态应熄灭')
+
+    // 7. Reorder + Undo/Redo + Retake hint
+    await waitLoad(cdp, `${url}?demo=summer&theme=xp-luna&crt=0`)
+    const historyCheck = await cdp.evalJs(`(() => {
+      const api = window.__desktopReplay;
+      api.moveLine(1, 1);
+      const moved = api.getState();
+      api.undo();
+      const undone = api.getState();
+      api.redo();
+      const redone = api.getState();
+      return {
+        canUndoAfterMove: moved.canUndo,
+        hasHint: Boolean(moved.retakeHint),
+        canRedoAfterUndo: undone.canRedo,
+        canUndoAfterRedo: redone.canUndo,
+      };
+    })()`)
+    assert(historyCheck.canUndoAfterMove && historyCheck.hasHint, '上移/下移台本后未记录撤销或未显示重拍提示')
+    assert(historyCheck.canRedoAfterUndo && historyCheck.canUndoAfterRedo, '撤销/重做状态异常')
+
+    // 8. Standalone offline HTML integrity
+    const standalonePath = path.join(ROOT, 'dist', 'desktop-replay.html')
+    assert(fs.existsSync(standalonePath), '缺少 dist/desktop-replay.html，请先运行 node tools/standalone.js')
+    if (fs.existsSync(standalonePath)) {
+      const html = fs.readFileSync(standalonePath, 'utf8')
+      assert(!html.includes('<script src') && !html.includes('rel="stylesheet"'), '单文件 HTML 仍包含外部资源引用')
+    }
+
     assert(cdp.runtimeErrors.length === 0, '页面存在运行时错误: ' + cdp.runtimeErrors.join('; '))
     console.log('  [ui] status/bubble/packBuilder/explorer/bounds/errors: ALL OK')
+    console.log('  [engine] rewind/isolation/readOnlyView/unread/reorder/undo/standalone: ALL OK')
   } finally {
     await cdp.close()
     server.close()

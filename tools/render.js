@@ -25,6 +25,8 @@ function parseArgs(argv) {
     end: 0,
     out: '',
     pack: '',
+    script: '',
+    retakeFrom: '',
   }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
@@ -39,6 +41,8 @@ function parseArgs(argv) {
     else if (a === '--end' && v) { opts.end = Math.max(0, Number(v) || 0); i++ }
     else if (a === '--out' && v) { opts.out = v; i++ }
     else if (a === '--pack' && v) { opts.pack = v; i++ }
+    else if (a === '--script' && v) { opts.script = v; i++ }
+    else if (a === '--retake-from' && v) { opts.retakeFrom = v; i++ }
   }
   return opts
 }
@@ -348,20 +352,24 @@ async function runCompare(cdp, baseUrl, opts) {
   }
 }
 
-async function runSequence(cdp, baseUrl, opts) {
+async function runSequence(cdp, baseUrl, opts, scriptObj) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yi-frames-'))
   try {
     await cdp.setViewport(1100, 920, 1)
     await waitLoad(cdp, `${baseUrl}?demo=${opts.demo}&theme=${opts.theme}&crt=${opts.crt ? 1 : 0}&focus=1`)
     const clip = await lockNativeDesktop(cdp)
     await applyLocalPack(cdp, opts.pack)
+    if (scriptObj) {
+      await cdp.evalJs(`window.__desktopReplay.loadScene(${JSON.stringify(scriptObj)})`)
+    }
+    const targetSeat = scriptObj && scriptObj.format === 'desktop-replay-view' ? scriptObj.seat : opts.seat
     const totalMs = await cdp.evalJs('window.__desktopReplay.duration()')
     const startMs = opts.start || 0
     const endMs = opts.end > startMs ? Math.min(opts.end, totalMs) : totalMs
     const stepMs = Math.round(1000 / opts.fps)
     await cdp.evalJs(`(() => {
       const api = window.__desktopReplay;
-      api.setSeat(${opts.seat});
+      api.setSeat(${targetSeat});
       api.setCursorVisible(true);
     })()`)
     let idx = 0
@@ -420,13 +428,37 @@ async function runSequence(cdp, baseUrl, opts) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  let scriptObj = null
+  if (opts.script) {
+    const DesktopReplay = require(path.join(DOCS, 'replay.js'))
+    scriptObj = JSON.parse(fs.readFileSync(path.resolve(opts.script), 'utf8'))
+    if (scriptObj && scriptObj.format === 'desktop-replay-view') {
+      DesktopReplay.compileView(scriptObj)
+    } else {
+      DesktopReplay.compile(scriptObj)
+    }
+    if (opts.retakeFrom) {
+      if (scriptObj && scriptObj.format === 'desktop-replay-view') {
+        throw new Error('--retake-from 仅支持完整的 version: 1 剧本 JSON')
+      }
+      const beforeObj = JSON.parse(fs.readFileSync(path.resolve(opts.retakeFrom), 'utf8'))
+      const plan = DesktopReplay.planRetake(beforeObj, scriptObj)
+      console.log('Retake plan:', JSON.stringify(plan))
+      if (!plan.some((p) => p.seat === opts.seat)) {
+        console.log(`Seat ${opts.seat} unaffected (0 frames to re-render).`)
+        return
+      }
+    }
+  } else if (opts.retakeFrom) {
+    throw new Error('--retake-from 需要同时通过 --script 指定新剧本路径')
+  }
   const chromePath = findChrome()
   const { server, url } = await startStaticServer()
   const cdp = await launchCdp(chromePath, 1520, 980, 2)
   try {
     if (opts.mode === 'shots') await runShots(cdp, url)
     else if (opts.mode === 'compare') await runCompare(cdp, url, opts)
-    else await runSequence(cdp, url, opts)
+    else await runSequence(cdp, url, opts, scriptObj)
   } finally {
     await cdp.close()
     server.close()

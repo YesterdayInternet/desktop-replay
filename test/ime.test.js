@@ -21,3 +21,31 @@ test('末尾非汉字或空串时返回 null', () => {
   assert.equal(MillenniumIme.compose('hello'), null)
   assert.equal(MillenniumIme.compose('解开了……'), null)
 })
+
+test('内置演示剧本的所有正常中文字符均具备真实拼音词条', () => {
+  const { ExampleScenes } = require('../docs/example.js')
+  const missing = []
+  for (const [id, scene] of Object.entries(ExampleScenes)) {
+    scene.lines.forEach((line, idx) => {
+      if (line.kind !== 'send' && line.kind !== 'erase') return
+      if (id === 'folklore' && idx === 4) return // skip intentional GBK mojibake clue
+      for (const ch of Array.from(line.text)) {
+        if (/[\u4e00-\u9fff]/.test(ch)) {
+          const r = MillenniumIme.compose(ch)
+          if (!r || r.comp === 'pin') missing.push(`${id}[${idx}]:${ch}`)
+        }
+      }
+    })
+  }
+  assert.deepEqual(missing, [])
+})
+
+test('支持逐字渐进式拼音音节输入动画', () => {
+  const mid = MillenniumIme.compose('我怕写了', 0.5)
+  assert.ok(mid)
+  assert.equal(mid.comp, "pa'xie'l")
+  assert.equal(mid.candidates[0], '了')
+  assert.equal(mid.candidates.length, 5)
+  const full = MillenniumIme.compose('我怕写了', 1)
+  assert.equal(full.comp, "pa'xie'le")
+})

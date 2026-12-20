@@ -87,6 +87,10 @@ nav a:hover {
 a {
   color: var(--mint);
 }
+nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 nav a,
 nav button {
   border: 1px solid var(--line);
@@ -160,8 +164,12 @@ h2 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#roles button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
 #roles [aria-pressed="true"],
-#roles button:hover,
+#roles button:not(:disabled):hover,
 #play,
 #ok {
   background: var(--mint);
@@ -886,13 +894,39 @@ time {
 }
 .head {
   border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .head h2 {
   margin-right: auto;
 }
 .head button {
-  padding: 4px;
+  padding: 4px 6px;
   color: #cad7df;
+  font-size: 13px;
+}
+.row-ops {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.row-ops .move {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 3px 5px;
+  line-height: 1;
+}
+.retake-bar {
+  padding: 6px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mint);
+  background: #0f1d2b;
+  border-top: 1px solid #24384a;
+}
+.retake-bar.readonly {
+  color: var(--orange);
 }
 #preset {
   width: auto;

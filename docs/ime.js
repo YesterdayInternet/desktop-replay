@@ -141,12 +141,76 @@ const MillenniumIme = (() => {
     方: ['fang', '方放房防访'],
     搞: ['gao', '搞高告稿膏'],
     定: ['ding', '定顶订丁盯'],
+    嗯: ['en', '嗯恩'],
+    连: ['lian', '连联脸练恋'],
+    行: ['xing', '行形醒星兴'],
+    李: ['li', '李里理力离'],
+    收: ['shou', '收手首守受'],
+    笨: ['ben', '笨本奔苯'],
+    蛋: ['dan', '蛋但单淡担'],
+    喜: ['xi', '喜西系细洗'],
+    欢: ['huan', '欢换还环唤'],
+    亮: ['liang', '亮两量良凉'],
+    谁: ['shui', '谁水睡税'],
+    高: ['gao', '高搞告稿膏'],
+    班: ['ban', '班办半板般'],
+    早: ['zao', '早造找遭槽'],
+    八: ['ba', '八把吧爸巴'],
+    点: ['dian', '点电店典垫'],
+    车: ['che', '车撤扯'],
+    站: ['zhan', '站战占展斩'],
+    先: ['xian', '先现线县显'],
+    问: ['wen', '问文闻温吻'],
+    错: ['cuo', '错措挫'],
+    改: ['gai', '改该盖概'],
+    删: ['shan', '删山闪善'],
+    送: ['song', '送松宋诵'],
+    朋: ['peng', '朋碰棚'],
+    友: ['you', '友有又由游'],
+    谢: ['xie', '谢写些鞋协'],
+    对: ['dui', '对队兑堆'],
+    起: ['qi', '起气器期奇'],
+    哈: ['ha', '哈蛤'],
+    呀: ['ya', '呀压牙鸭雅'],
+    啊: ['a', '啊阿腌'],
+    吧: ['ba', '吧把八爸巴'],
+    呢: ['ne', '呢呐'],
+    哦: ['o', '哦噢'],
+    唉: ['ai', '唉爱哀'],
+    旁: ['pang', '旁胖庞'],
+    边: ['bian', '边变便编'],
+    找: ['zhao', '找照着召'],
+    听: ['ting', '听厅停庭'],
+    觉: ['jue', '觉决绝掘'],
+    意: ['yi', '意一以已衣'],
+    思: ['si', '思四死似司'],
+    假: ['jia', '假家加价架'],
+    安: ['an', '安按案暗'],
+    坐: ['zuo', '坐做座作昨'],
+    位: ['wei', '位为未微维'],
+    子: ['zi', '子字自紫仔'],
+    桌: ['zhuo', '桌捉琢'],
+    纸: ['zhi', '纸只知之制'],
+    信: ['xin', '信心新欣'],
+    封: ['feng', '封风丰峰疯'],
+    灯: ['deng', '灯等登邓'],
+    夜: ['ye', '夜也业叶'],
+    梦: ['meng', '梦蒙萌猛'],
+    雨: ['yu', '雨与语鱼遇'],
+    云: ['yun', '云运允匀'],
+    星: ['xing', '星行醒兴形'],
+    月: ['yue', '月越乐约阅'],
+    阳: ['yang', '阳样扬养氧'],
+    光: ['guang', '光广逛'],
+    秋: ['qiu', '秋求球'],
+    冬: ['dong', '冬东动懂'],
+    春: ['chun', '春纯唇'],
   }
 
   const FALLBACK_POOL = ['的', '了', '在', '是', '我', '有', '和', '就']
   const HAN = /[\u4e00-\u9fff]/
 
-  function compose(draft) {
+  function compose(draft, progress = 1) {
     if (typeof draft !== 'string' || !draft) return null
     const chars = Array.from(draft)
     const last = chars[chars.length - 1]
@@ -160,6 +224,11 @@ const MillenniumIme = (() => {
     }
 
     const syllables = tail.map((ch) => (Object.hasOwn(DICT, ch) ? DICT[ch][0] : 'pin'))
+    if (typeof progress === 'number' && progress > 0 && progress < 1) {
+      const idx = syllables.length - 1
+      const full = syllables[idx]
+      syllables[idx] = full.slice(0, Math.max(1, Math.ceil(full.length * progress)))
+    }
     const entry = Object.hasOwn(DICT, last) ? DICT[last] : null
     const candidates = [last]
     if (entry) {
